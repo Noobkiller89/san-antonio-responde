@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>San Antonio Responde – Panel del Bot</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(ellipse at top,#1e1b4b 0%,#030712 60%);font-family:'Outfit',sans-serif;color:#f1f5f9;display:flex;align-items:center;justify-content:center}
+#gate{display:none;background:rgba(15,23,42,.9);border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:48px 40px;width:100%;max-width:420px;backdrop-filter:blur(24px);box-shadow:0 40px 80px rgba(0,0,0,.6);text-align:center}
+.icon{width:64px;height:64px;background:linear-gradient(135deg,#10b981,#3b82f6);border-radius:20px;display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:20px;box-shadow:0 12px 30px rgba(16,185,129,.3)}
+h1{font-size:1.6rem;font-weight:900;margin-bottom:4px}
+.sub{font-size:.8rem;opacity:.4;text-transform:uppercase;letter-spacing:2px;margin-bottom:32px}
+.field{margin-bottom:16px;text-align:left}
+.field label{display:block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;opacity:.5;margin-bottom:8px}
+.field input{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 18px;color:#f1f5f9;font-family:'Outfit',sans-serif;font-size:1rem;outline:none;transition:border-color .2s}
+.field input:focus{border-color:#10b981}
+#pwd-input{letter-spacing:3px;font-size:1.2rem}
+.btn-go{width:100%;padding:16px;background:linear-gradient(135deg,#10b981,#059669);border:none;border-radius:14px;color:#fff;font-family:'Outfit',sans-serif;font-size:1rem;font-weight:800;cursor:pointer;margin-top:8px;transition:all .2s;box-shadow:0 8px 20px rgba(16,185,129,.3)}
+.btn-go:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(16,185,129,.4)}
+#err{display:none;margin-top:14px;padding:10px 16px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:10px;color:#f87171;font-size:.85rem;font-weight:600}
+#wrap{display:flex;position:fixed;inset:0;flex-direction:column;background:#030712}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:rgba(15,23,42,.95);border-bottom:1px solid rgba(255,255,255,.08);gap:12px}
+.bar-logo{font-size:.95rem;font-weight:900;background:linear-gradient(90deg,#10b981,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.pill{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:#10b981;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:100px;padding:6px 14px}
+.dot{width:8px;height:8px;border-radius:50%;background:#10b981;animation:p 2s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(16,185,129,.7)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+.btn-out{padding:7px 16px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:100px;color:#f87171;font-family:'Outfit',sans-serif;font-size:.75rem;font-weight:700;cursor:pointer;transition:all .2s}
+.btn-out:hover{background:#ef4444;color:#fff}
+
+/* Banner / Tarjeta de Vinculación Principal */
+#pairing-overlay{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;background:#030712}
+.pairing-card{background:rgba(15,23,42,0.95);border:1px solid rgba(16,185,129,0.3);border-radius:32px;padding:40px;width:100%;max-width:550px;text-align:center;box-shadow:0 0 60px rgba(16,185,129,0.15)}
+.pairing-card h2{font-size:1.8rem;font-weight:900;margin-bottom:6px}
+.pairing-card p{font-size:0.85rem;opacity:0.6;margin-bottom:24px}
+.qr-box{background:white;padding:14px;border-radius:24px;display:inline-block;margin-bottom:24px;box-shadow:0 0 40px rgba(255,255,255,0.15)}
+.qr-box img{width:240px;height:240px;display:block}
+.code-val{font-size:3rem;font-weight:900;letter-spacing:8px;color:#10b981;font-family:monospace;background:rgba(255,255,255,0.05);padding:12px 28px;border-radius:18px;border:1px solid rgba(16,185,129,0.4);display:inline-block;margin-bottom:16px}
+.code-inst{font-size:0.85rem;opacity:0.7;line-height:1.5}
+.btn-refresh{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:10px 20px;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.3);border-radius:12px;color:#60a5fa;font-family:'Outfit',sans-serif;font-size:0.85rem;font-weight:700;cursor:pointer;transition:all 0.2s}
+.btn-refresh:hover{background:#3b82f6;color:#fff}
+iframe{flex:1;border:none;width:100%;display:none}
+</style>
+</head>
+<body>
+<div id="gate">
+  <div class="icon">🤖</div>
+  <h1>Panel del Bot</h1>
+  <p class="sub">San Antonio Responde &middot; Acceso Restringido</p>
+  <form onsubmit="login(event)">
+    <div class="field">
+      <label>Clave de Acceso</label>
+      <input type="password" id="pwd-input" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn-go">🔓 Entrar al Panel</button>
+    <div id="err">❌ Clave incorrecta. Intenta de nuevo.</div>
+  </form>
+</div>
+<div id="wrap">
+  <div class="bar">
+    <span class="bar-logo">🤖 San Antonio Responde &middot; Bot Manager</span>
+    <div class="pill" id="bot-status-pill"><div class="dot"></div> Bot Conectado</div>
+    <button class="btn-out" onclick="logout()">Cerrar Sesi&oacute;n</button>
+  </div>
+  
+  <div id="pairing-overlay">
+    <div class="pairing-card">
+      <h2>Vincular <span style="color:#10b981">WhatsApp</span></h2>
+      <p>Escanea el código QR o ingresa el código de 8 dígitos en tu celular</p>
+      
+      <div class="qr-box">
+        <img id="qr-img-el" src="" alt="Generando Código QR...">
+      </div>
+      <br>
+      <div class="code-val" id="code-val-el">CARGANDO</div>
+      <div class="code-inst">📱 <b>En tu teléfono celular:</b><br>Abre WhatsApp &gt; Dispositivos vinculados &gt; Vincular un dispositivo</div>
+      <br>
+      <button class="btn-refresh" onclick="forceRestartSocket()">🔄 Generar Nuevo QR</button>
+    </div>
+  </div>
+
+  <iframe id="bot-frame" src="" title="Bot WhatsApp Manager"></iframe>
+</div>
+<script>
+const SK='sar_bot_auth';
+const PK='sar_bot_auth_pwd';
+const DEFAULT_PWD='';
+const BOT_URL=(['localhost','127.0.0.1'].includes(location.hostname))
+  ? 'http://localhost:2001'
+  : 'https://YOUR-SAR-BOT.example.run.app';
+
+let pollTimer = null;
+let iframeLoaded = false;
+let autoStartTriggered = false;
+
+const activePwd = sessionStorage.getItem(PK) || DEFAULT_PWD;
+sessionStorage.setItem(SK, 'ok');
+sessionStorage.setItem(PK, activePwd);
+openBot(activePwd);
+
+async function forceRestartSocket() {
+  const pwd = sessionStorage.getItem(PK) || DEFAULT_PWD;
+  document.getElementById('code-val-el').textContent = 'GENERANDO...';
+  try {
+    await fetch(BOT_URL + '/api/start?auth=' + encodeURIComponent(pwd));
+  } catch(e){}
+}
+
+function openBot(pwd){
+  const currentPwd = pwd || DEFAULT_PWD;
+  document.getElementById('gate').style.display='none';
+  document.getElementById('wrap').style.display='flex';
+  iframeLoaded = false;
+  autoStartTriggered = false;
+  
+  startPollingAuthQR(currentPwd);
+}
+
+async function startPollingAuthQR(pwd) {
+  const authHeader = 'Basic ' + btoa('admin:' + pwd);
+  
+  async function fetchQR() {
+    try {
+      const res = await fetch(BOT_URL + '/api/qr-data?auth=' + encodeURIComponent(pwd), {
+        headers: { 'Authorization': authHeader }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const overlay = document.getElementById('pairing-overlay');
+        const iframe = document.getElementById('bot-frame');
+        const pill = document.getElementById('bot-status-pill');
+        
+        if (data.connected) {
+          overlay.style.display = 'none';
+          iframe.style.display = 'block';
+          if (!iframeLoaded) {
+            iframe.src = BOT_URL + '/?auth=' + encodeURIComponent(pwd);
+            iframeLoaded = true;
+          }
+          pill.innerHTML = '<div class="dot"></div> Bot Conectado';
+          pill.style.color = '#10b981';
+        } else {
+          overlay.style.display = 'flex';
+          iframe.style.display = 'none';
+          iframe.src = 'about:blank';
+          iframeLoaded = false;
+          
+          pill.innerHTML = '<div class="dot" style="background:#ef4444"></div> Desconectado / Esperando Vinculación';
+          pill.style.color = '#ef4444';
+          
+          if (!data.hasQR && !autoStartTriggered) {
+            autoStartTriggered = true;
+            forceRestartSocket();
+          }
+          
+          if (data.pairingCode) {
+            document.getElementById('code-val-el').textContent = data.pairingCode;
+          }
+          if (data.qrImg) {
+            document.getElementById('qr-img-el').src = data.qrImg;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  
+  fetchQR();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(fetchQR, 3000);
+}
+
+function logout(){
+  if (pollTimer) clearInterval(pollTimer);
+  sessionStorage.removeItem(SK);
+  sessionStorage.removeItem(PK);
+  document.getElementById('bot-frame').src='about:blank';
+  document.getElementById('wrap').style.display='none';
+  document.getElementById('gate').style.display='block';
+  document.getElementById('pwd-input').value='';
+  document.getElementById('err').style.display='none';
+}
+</script>
+<!-- Desarrollado por Marshall Angle LLC -->
+<div style="position:fixed;bottom:6px;right:10px;font-size:9px;color:rgba(255,255,255,0.18);font-family:monospace;z-index:9999;pointer-events:none;letter-spacing:0.3px">Desarrollado por Marshall Angle LLC &middot; Software &amp; Security Solutions</div>
+</body>
+</html>

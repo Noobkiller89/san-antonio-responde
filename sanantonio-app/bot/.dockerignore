@@ -1,0 +1,10 @@
+node_modules
+.baileys_auth
+baileys_messages.json
+lid_map.json
+incident_state.json
+public/media
+*.log
+.env
+.env.*
+npm-debug.log*

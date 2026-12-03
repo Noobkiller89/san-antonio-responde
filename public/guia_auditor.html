@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guía del Auditor · San Antonio Responde</title>
+  <meta name="description" content="Manual oficial de auditoría y gestión para administradores de San Antonio Responde.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --green:  #10b981;
+      --amber:  #f59e0b;
+      --red:    #ef4444;
+      --blue:   #3b82f6;
+      --purple: #8b5cf6;
+      --bg:     #f8f7f4;
+      --card:   #ffffff;
+      --text:   #1a1a1a;
+      --muted:  #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, #2c2b29 0%, #5A5A40 50%, #2c2b29 100%);
+      color: white;
+      padding: 56px 24px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 60% 0%, rgba(207,139,0,.18) 0%, transparent 70%);
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(207,139,0,.15); border: 1px solid rgba(207,139,0,.35);
+      color: #fcd34d; border-radius: 100px;
+      padding: 6px 18px; font-size: .78rem; font-weight: 700;
+      letter-spacing: .5px; text-transform: uppercase; margin-bottom: 20px;
+    }
+    .hero-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; animation: pulse 2s infinite; }
+    .hero h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 900; line-height: 1.15; margin-bottom: 14px; }
+    .hero h1 span { color: #fcd34d; }
+    .hero p  { font-size: 1.05rem; opacity: .75; max-width: 560px; margin: 0 auto 28px; }
+    .hero-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #cf8b00; color: white; border-radius: 14px;
+      padding: 12px 28px; font-weight: 800; font-size: .95rem;
+      text-decoration: none; transition: .2s; box-shadow: 0 8px 24px rgba(207,139,0,.35);
+    }
+    .hero-link:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(207,139,0,.45); }
+
+    /* ── LAYOUT ── */
+    .container { max-width: 880px; margin: 0 auto; padding: 0 20px 80px; }
+
+    /* ── SECTION TITLE ── */
+    .section-title {
+      font-size: 1.25rem; font-weight: 900; margin: 52px 0 20px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 2px;
+      background: linear-gradient(to right, var(--border), transparent);
+    }
+
+    /* ── STEPS / CARDS ── */
+    .steps { display: flex; flex-direction: column; gap: 16px; }
+    .step {
+      display: flex; gap: 20px; align-items: flex-start;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 22px 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+    .step-num {
+      min-width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 1.2rem; flex-shrink: 0;
+    }
+    .step-body h3 { font-size: 1.05rem; font-weight: 800; margin-bottom: 6px; }
+    .step-body p  { font-size: .92rem; color: var(--muted); margin-bottom: 8px; }
+    .step-body ul { padding-left: 20px; font-size: .92rem; color: var(--text); margin-bottom: 8px; }
+    .step-body li { margin-bottom: 4px; }
+    .step-body code {
+      display: inline-block; background: #f3f4f6; border: 1px solid #e5e7eb;
+      border-radius: 8px; padding: 2px 8px; font-size: .82rem; color: #cf8b00;
+      font-family: monospace; font-weight: bold;
+    }
+
+    /* ── TIPS ── */
+    .tips { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .tip {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 16px 20px; border-radius: 16px; border-left: 4px solid;
+    }
+    .tip-icon { font-size: 1.3rem; margin-top: 1px; }
+    .tip h4 { font-weight: 800; font-size: .92rem; margin-bottom: 3px; }
+    .tip p  { font-size: .85rem; color: var(--muted); }
+    .tip.amber  { background: #fffbeb; border-color: #f59e0b; }
+    .tip.red    { background: #fef2f2; border-color: #ef4444; }
+    .tip.blue   { background: #eff6ff; border-color: #3b82f6; }
+    .tip.gray   { background: #f3f4f6; border-color: #9ca3af; }
+
+    /* ── FOOTER ── */
+    .footer {
+      text-align: center; padding: 32px 20px;
+      font-size: .82rem; color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+    .footer strong { color: #cf8b00; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; } 50% { opacity: .4; }
+    }
+
+    @media (max-width: 600px) {
+      .step { flex-direction: column; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge"><div class="dot"></div> Panel Privado de Administración</div>
+  <h1>⚙️ Guía del <span>Auditor</span></h1>
+  <p>Manual de uso oficial para clasificar, gestionar y exportar incidentes reportados por la ciudadanía en San Antonio Responde.</p>
+  <a class="hero-link" href="/admin.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+    Ir al Panel de Admin
+  </a>
+</div>
+
+<div class="container">
+
+  <!-- ACCESO -->
+  <div class="section-title">🔒 1. Acceso y Seguridad</div>
+  <div class="step" style="padding-bottom: 12px;">
+    <div class="step-body" style="width: 100%;">
+      <p>El panel de administración está restringido exclusivamente a personal autorizado. Para acceder:</p>
+      <ul>
+        <li><strong>Enlace:</strong> <code>/admin.html</code></li>
+        <li><strong>Usuario:</strong> <code>admin</code></li>
+        <li><strong>Contraseña:</strong> <code>[Proporcionada por el administrador / Ver passwords.txt]</code>.</li>
+      </ul>
+      <div class="tip red" style="margin-top: 16px;">
+        <div class="tip-icon">⚠️</div>
+        <div>
+          <h4>Aviso de Seguridad Crítico</h4>
+          <p>Por ningún motivo compartas el enlace del panel de administración con los ciudadanos. El acceso público debe hacerse siempre a través de la página principal (/).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLUJO -->
+  <div class="section-title">🔄 2. Flujo de Trabajo (Bandeja vs Revisar)</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num" style="background:#f3f4f6;color:#4b5563">📥</div>
+      <div class="step-body">
+        <h3>Bandeja (Chat Crudo)</h3>
+        <p>Aquí llegan <strong>todos</strong> los mensajes detectados por el Bot en WhatsApp que contienen texto o fotos, pero <strong>no tienen ubicación</strong>.</p>
+        <ul>
+          <li>Estos mensajes no aparecen en el mapa público.</li>
+          <li>Sirve para monitorear si un vecino envió una foto pero olvidó mandar la ubicación.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num" style="background:#fef3c7;color:#cf8b00">⚠️</div>
+      <div class="step-body">
+        <h3>Revisar (Pendientes de Auditoría)</h3>
+        <p>Esta es tu herramienta principal. Aquí llegan los reportes que <strong>sí tienen ubicación</strong> y que ya se visualizan en el mapa público.</p>
+        <ul>
+          <li>Tu labor como auditor es revisarlos, verificar que no sean spam y clasificarlos con detalles técnicos.</li>
+          <li>Al hacer clic en un reporte, se abrirá el <strong>Formulario de Clasificación</strong>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULARIO DINÁMICO -->
+  <div class="section-title">📝 3. Clasificación y Formulario Dinámico</div>
+  <div class="step" style="padding-bottom: 12px;">
+    <div class="step-body" style="width: 100%;">
+      <p>Cuando auditas un incidente desde la pestaña <strong>Revisar</strong>, debes seleccionar el Tipo de Problema correcto. Según tu selección, el formulario se adaptará para pedirte datos técnicos vitales para las cuadrillas:</p>
+      
+      <div class="tips">
+        <div class="tip gray">
+          <div class="tip-icon">🕳️</div>
+          <div>
+            <h4>Bache / Socavón / Vía Intransitable</h4>
+            <p>Se solicitarán dimensiones físicas: <strong>Ancho, Largo y Profundidad (m)</strong> o los motivos de bloqueo vehicular.</p>
+          </div>
+        </div>
+        <div class="tip blue">
+          <div class="tip-icon">💧</div>
+          <div>
+            <h4>Fuga de Agua / Alcantarilla</h4>
+            <p>Deberás registrar el <strong>Caudal estimado (L/s)</strong>, la Afectación (Leve/Grave), si faltan tapas o hay olores fuertes.</p>
+          </div>
+        </div>
+        <div class="tip amber">
+          <div class="tip-icon">⚡</div>
+          <div>
+            <h4>Poste/Cables / Semáforo</h4>
+            <p>Se pedirá la <strong>Empresa o Intersección</strong> y el nivel de Daño o Riesgo de Colapso (1-10).</p>
+          </div>
+        </div>
+        <div class="tip green">
+          <div class="tip-icon">🌳</div>
+          <div>
+            <h4>ÁÁrbol Caído / Basura / Escombros</h4>
+            <p>El sistema requiere estimar el <strong>Volumen (m³)</strong> o la altura, y si existe obstrucción vial o focos de infección.</p>
+          </div>
+        </div>
+        <div class="tip red">
+          <div class="tip-icon">🚨</div>
+          <div>
+            <h4>Incendio / Crecida / Deslizamiento / Seguridad / Animales</h4>
+            <p>Para emergencias, se pedirán niveles críticos: <strong>Magnitud, Riesgo de Propagación (1-10)</strong>, nivel de agresividad, o armas implicadas.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tip red" style="margin-top: 24px;">
+        <div class="tip-icon">🛑</div>
+        <div>
+          <h4>Manejo de Reportes Falsos o Spam</h4>
+          <p>Si detectas que un vecino envió un reporte de broma o basura, cambia el estado a <strong>Falso / Spam</strong> en el formulario. Al guardar, el sistema eliminará el marcador del mapa, guardará un registro interno del número ofensor y le enviará un mensaje automático de advertencia por WhatsApp.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORTACIÓN -->
+  <div class="section-title">📊 4. Exportación e Informes</div>
+  <div class="step">
+    <div class="step-num" style="background:#d1fae5;color:#059669">💾</div>
+    <div class="step-body">
+      <h3>Generación de Reportes GAD</h3>
+      <p>Para propósitos de rendición de cuentas, auditorías del GAD, o reportes mensuales, el panel incluye dos botones de exportación ubicados debajo del mapa:</p>
+      <ul>
+        <li><strong>Exportar a Excel (.xlsx):</strong> Genera una hoja de cálculo cruda con todos los datos tabulares. Ideal para cruzar datos.</li>
+        <li><strong>Exportar a PDF:</strong> Genera un reporte formal y estructurado con membrete, perfecto para adjuntar en correos oficiales.</li>
+      </ul>
+      <p style="margin-top: 12px;"><em>Nota: La exportación respetará exactamente los <strong>Filtros</strong> (Tipo, Estado, Fecha) que tengas aplicados en el panel en ese momento.</em></p>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  San Antonio Responde · Sistema de Auditoría y Gestión Ciudadana<br>
+  Optimizado por <strong>Inteligencia Artificial</strong>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "SAR — Módulo Bomberos",
+  "short_name": "SAR Bomberos",
+  "description": "San Antonio Responde — Panel de Emergencias en tiempo real",
+  "start_url": "/bomberos",
+  "scope": "/bomberos",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0000",
+  "theme_color": "#cc2200",
+  "icons": [
+    { "src": "/icon-bomberos-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-bomberos-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

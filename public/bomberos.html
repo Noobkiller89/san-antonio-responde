@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="SAR Bomberos"/>
+<link rel="manifest" href="/manifest-bomberos.json"/>
+<meta name="theme-color" content="#0d0000"/>
+<title>SAR ? Módulo Bomberos</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:      #0d0000;
+    --surface: #1a0505;
+    --card:    #220808;
+    --border:  #4d1010;
+    --accent:  #cc2200;
+    --accent2: #ff4422;
+    --hot:     #ff6600;
+    --ok:      #22c55e;
+    --warn:    #ffa500;
+    --text:    #ffe8e0;
+    --muted:   #8f5050;
+    --radius:  12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+
+  /* ???? TOP BAR ???? */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    height: 56px;
+    background: linear-gradient(135deg, #150000 0%, #2a0505 100%);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  }
+  #topbar .badge {
+    background: var(--accent); color: #fff;
+    width: 36px; height: 36px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  #topbar h1 { font-size: 14px; font-weight: 700; flex: 1; }
+  #topbar h1 span { color: var(--muted); font-weight: 400; font-size: 11px; display: block; }
+
+  /* ???? BOT?N 911 PROMINENTE ???? */
+  #btn-911 {
+    background: linear-gradient(135deg, #cc0000, #990000);
+    color: #fff; font-size: 13px; font-weight: 800;
+    border: none; border-radius: 8px; padding: 6px 14px;
+    cursor: pointer; letter-spacing: 1px;
+    box-shadow: 0 2px 12px rgba(204,0,0,0.5);
+    animation: pulse-red 2s infinite;
+  }
+  #btn-911:active { transform: scale(0.96); }
+
+  #session-timer {
+    font-size: 12px; font-weight: 600; color: var(--accent2);
+    background: rgba(204,34,0,0.15); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 20px; min-width: 70px; text-align: center;
+  }
+  #session-timer.warn   { color: var(--warn); }
+  #session-timer.danger { color: #fff; background: rgba(204,0,0,0.4); animation: pulse-red 1s infinite; }
+
+  /* ???? LAYOUT ???? */
+  #app { display: flex; height: 100vh; padding-top: 56px; }
+  #map { flex: 1; z-index: 1; }
+  #sidebar {
+    width: 340px; flex-shrink: 0;
+    background: var(--surface); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+    z-index: 2;
+  }
+
+  /* ???? SIDEBAR HEADER ???? */
+  #sidebar-header {
+    padding: 12px 16px; background: var(--card);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  #inc-count {
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+  }
+  #sidebar-header h2 { font-size: 13px; font-weight: 600; flex: 1; }
+  #filter-select {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-size: 12px; border-radius: 6px; padding: 4px 8px;
+  }
+
+  /* ???? INCIDENT LIST ???? */
+  #incident-list { flex: 1; overflow-y: auto; padding: 8px;
+                   scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+  .inc-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+    margin-bottom: 8px; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .inc-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; border-radius: 3px 0 0 3px;
+  }
+  .inc-card.urgencia-critica::before { background: #ff0000; }
+  .inc-card.urgencia-alta::before    { background: var(--hot); }
+  .inc-card.urgencia-media::before   { background: var(--accent2); }
+  .inc-card.urgencia-baja::before    { background: var(--ok); }
+  .inc-card:hover { background: #2e0a0a; border-color: var(--accent); transform: translateX(-2px); }
+
+  .inc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .inc-tipo {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 4px;
+    background: rgba(204,34,0,0.2); color: var(--accent2);
+  }
+  .inc-tipo.incendio  { background: rgba(255,0,0,0.25); color: #ff4422; }
+  .inc-tipo.fuga_gas  { background: rgba(255,165,0,0.2); color: var(--warn); }
+  .inc-tipo.rescate   { background: rgba(34,197,94,0.15); color: var(--ok); }
+  .inc-tipo.accidente { background: rgba(255,102,0,0.2); color: var(--hot); }
+
+  .inc-urgencia {
+    font-size: 9px; font-weight: 700; margin-left: auto;
+    padding: 2px 6px; border-radius: 4px; text-transform: uppercase;
+  }
+  .u-critica { background: rgba(255,0,0,0.25); color: #ff4444; }
+  .u-alta    { background: rgba(255,102,0,0.2); color: var(--hot); }
+  .u-media   { background: rgba(204,34,0,0.2); color: var(--accent2); }
+  .u-baja    { background: rgba(34,197,94,0.15); color: var(--ok); }
+
+  .inc-desc { font-size: 12px; line-height: 1.4; margin-bottom: 6px;
+              display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .inc-meta { font-size: 10px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .inc-meta .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
+
+  .btn-ir {
+    width: 100%; margin-top: 8px;
+    background: linear-gradient(135deg, #cc2200, #8b0000);
+    color: #fff; font-size: 12px; font-weight: 700;
+    border: none; border-radius: 8px; padding: 9px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; transition: all 0.2s;
+  }
+  .btn-ir:hover { background: linear-gradient(135deg, #e02800, #a00000); transform: scale(1.02); }
+  .no-coords { font-size: 10px; color: var(--muted); text-align: center; margin-top:6px;
+               padding: 6px; background: rgba(0,0,0,0.3); border-radius: 6px; }
+
+  /* ???? STATUS BAR ???? */
+  #status-bar {
+    padding: 8px 14px; font-size: 10px; color: var(--muted);
+    border-top: 1px solid var(--border); background: var(--card);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: blink 2s infinite; }
+
+  /* ???? MOBILE ???? */
+  #toggle-sidebar {
+    display: none; position: fixed; bottom: 20px; right: 16px; z-index: 999;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: var(--accent); border: none; color: #fff; font-size: 20px;
+    cursor: pointer; box-shadow: 0 4px 20px rgba(200,0,0,0.5);
+    align-items: center; justify-content: center;
+  }
+
+  /* ???? MAP POPUP ???? */
+  .leaflet-popup-content-wrapper {
+    background: var(--card) !important; color: var(--text) !important;
+    border: 1px solid var(--border) !important; border-radius: var(--radius) !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.7) !important;
+  }
+  .leaflet-popup-tip { background: var(--card) !important; }
+  .popup-tipo { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--accent2); margin-bottom: 4px; }
+  .popup-desc { font-size: 12px; line-height: 1.4; margin-bottom: 8px; }
+  .popup-ir {
+    display: block; background: var(--accent); color: #fff;
+    text-align: center; padding: 8px; border-radius: 6px;
+    text-decoration: none; font-size: 11px; font-weight: 700;
+  }
+
+  /* ???? ALERTA CRITICA ???? */
+  #alert-banner {
+    display: none; position: fixed; top: 56px; left: 0; right: 0; z-index: 900;
+    background: linear-gradient(135deg, #8b0000, #cc0000);
+    color: #fff; padding: 10px 16px; font-size: 12px; font-weight: 700;
+    text-align: center; border-bottom: 2px solid #ff0000;
+    animation: slide-down 0.3s ease;
+  }
+  @keyframes slide-down { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+  #empty-state {
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%; gap: 12px; color: var(--muted); padding: 20px;
+  }
+  #empty-state .icon { font-size: 48px; opacity: 0.4; }
+  #loading {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(13,0,0,0.8); align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px; backdrop-filter: blur(4px);
+  }
+  #loading.show { display: flex; }
+  .spinner {
+    width: 40px; height: 40px; border: 3px solid var(--border);
+    border-top-color: var(--accent2); border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin      { to { transform: rotate(360deg); } }
+  @keyframes blink     { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+  @keyframes pulse-red { 0%,100% { box-shadow: 0 0 6px rgba(204,0,0,0.6); } 50% { box-shadow: 0 0 18px rgba(204,0,0,0.9); } }
+
+  @media (max-width: 768px) {
+    #sidebar { position: fixed; right: 0; top: 56px; bottom: 0; width: 100%; transform: translateX(100%); }
+    #sidebar.open { transform: translateX(0); }
+    #toggle-sidebar { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><p style="font-size:12px;color:var(--muted)">Cargando emergencias...</p></div>
+<div id="alert-banner">🚨 <span id="alert-text"></span></div>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div class="badge">🚒</div>
+  <h1>MÓDULO BOMBEROS<span>San Antonio Responde 4.0</span></h1>
+  <button id="btn-911" onclick="call911()">📞 911</button>
+  <div id="session-timer">05:00</div>
+  <a href="/" style="font-size:11px;color:rgba(255,255,255,0.5);text-decoration:none;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:4px 10px;border-radius:6px;white-space:nowrap">🗺️ Mapa</a>
+  <a href="/policia" style="font-size:11px;color:#60a5fa;text-decoration:none;background:rgba(30,111,220,0.12);border:1px solid rgba(30,111,220,0.25);padding:4px 10px;border-radius:6px;white-space:nowrap">🛡️ Policía</a>
+  <a href="/admin" style="font-size:11px;color:rgba(255,255,255,0.4);text-decoration:none;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);padding:4px 10px;border-radius:6px;white-space:nowrap">⚙️ Admin</a>
+</div>
+
+<div id="app">
+  <div id="map" class="min-h-[50vh] md:min-h-0 h-full w-full"></div>
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <span id="inc-count">0</span>
+      <h2>Emergencias Activas</h2>
+      <select id="filter-select" onchange="applyFilter()">
+        <option value="all">Todas</option>
+        <option value="incendio">🔥 Incendio</option>
+        <option value="fuga_gas">💨 Fuga Gas</option>
+        <option value="rescate">🆘 Rescate</option>
+        <option value="accidente">💥 Accidente</option>
+        <option value="deslizamiento">⛰️ Deslizamiento</option>
+      </select>
+    </div>
+    <div id="incident-list">
+      <div id="empty-state">
+        <div class="icon">🚒</div>
+        <p>Sin emergencias activas.<br/>Zona despejada.</p>
+      </div>
+    </div>
+    <div id="status-bar">
+      <div class="status-dot"></div>
+      <span id="status-text">Conectado · Actualización en <span id="countdown">30</span>s</span>
+    </div>
+  </div>
+</div>
+
+<button id="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+
+<script src="/sar-config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const SARAPI_URL = (window.SAR_API || '') + '/api/bomberos/incidentes';
+const BOT_URL    = (window.BOT_API || '') + '/api/reportes';
+
+const BOMB_TIPOS_EXACTOS = new Set(['incendio','arbol_caido','deslizamiento','crecida_quebrada','via_intransitable','socavon','escombros','emergencia_medica']);
+function esIncidenteBomberos(inc) {
+    if (BOMB_TIPOS_EXACTOS.has(inc.tipo_evento)) return true;
+    const txt = ((inc.descripcion || '') + ' ' + (inc.ubicacion_texto || '')).toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return /incendio|fuego|llamas|ardiendo|quema.*casa|explosion|exploto|gas.*escape|escape.*gas|humo negro|humareda|derrumbe|desliz|talud|lodo|inundacion|anegad|crecida|quebrada.*desbord|arbol.*caido|rama.*caida|accidente.*vial|choque|colision|volcamiento|atropell|herido|victima|rescate|atrapado|sepultado|socavon|hundimiento|intransitable|bloquead|via.*cerrada/.test(txt);
+}
+
+const SESSION_TTL = 300;
+const POLL_EVERY  = 30;
+const CENTER      = [-0.0055, -78.4455];
+let map, markers = {}, incidents = [], filterVal = 'all';
+let sessionSecs = SESSION_TTL, pollSecs = POLL_EVERY;
+
+map = L.map('map').setView(CENTER, 14);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap | CARTO', maxZoom: 19
+}).addTo(map);
+
+const TIPO_EMOJI = {
+  incendio: '🔥',
+  fuga_gas: '💨',
+  rescate: '🆘',
+  accidente: '💥',
+  explosion: '💥',
+  deslizamiento: '⛰️',
+  arbol_caido: '🌳',
+  default: '🚒'
+};
+
+function makeIcon(tipo, urgencia) {
+  const colors = { incendio:'#ff2200', fuga_gas:'#ff9900', rescate:'#22c55e',
+                   accidente:'#ff6600', explosion:'#ff0000', default:'#cc2200' };
+  const c  = colors[tipo] || colors.default;
+  const em = TIPO_EMOJI[tipo] || TIPO_EMOJI.default;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="48" viewBox="0 0 36 48">
+    <path d="M18 0C8.06 0 0 8.06 0 18c0 12 18 30 18 30S36 30 36 18C36 8.06 27.94 0 18 0z"
+          fill="${c}" opacity="0.92"/>
+    <circle cx="18" cy="18" r="10" fill="white" opacity="0.9"/>
+    <text x="18" y="24" text-anchor="middle" font-size="13" font-family="Arial">${em}</text>
+  </svg>`;
+  return L.divIcon({ html: svg, className: '', iconSize:[36,48], iconAnchor:[18,48] });
+}
+
+async function loadIncidents() {
+  document.getElementById('loading').classList.add('show');
+  try {
+    const [sarapiRes, botRes] = await Promise.allSettled([
+      fetch(SARAPI_URL),
+      fetch(BOT_URL)
+    ]);
+
+    let sarapiData = [];
+    if (sarapiRes.status === 'fulfilled' && sarapiRes.value.ok) {
+      sarapiData = await sarapiRes.value.json();
+    }
+
+    let botData = [];
+    if (botRes.status === 'fulfilled' && botRes.value.ok) {
+      const raw = await botRes.value.json();
+      const list = Array.isArray(raw) ? raw : (raw.reports || []);
+      botData = list.filter(r => esIncidenteBomberos(r))
+        .map((r, i) => ({
+          id: 'bot-' + (r.id || i),
+          tipo_evento: r.tipo_evento || 'incendio',
+          descripcion: r.descripcion,
+          ubicacion_texto: r.descripcion || 'Reporte WhatsApp',
+          lat: r.lat, lng: r.lng,
+          urgencia: r.urgencia || 'media',
+          fecha_reporte: new Date(r.timestamp * 1000).toISOString(),
+          contacto: r.numero,
+          reportes_agrupados: 1,
+          _fromBot: true
+        }));
+    }
+
+    incidents = [...sarapiData, ...botData];
+    renderAll();
+    checkCritical();
+    document.getElementById('status-text').innerHTML =
+      `Conectado | ${incidents.length} incidentes | <span id="countdown">${POLL_EVERY}</span>s`;
+  } catch(e) {
+    document.getElementById('status-text').textContent = '💡 Error de conexión';
+  } finally {
+    document.getElementById('loading').classList.remove('show');
+    pollSecs = POLL_EVERY;
+  }
+}
+
+function checkCritical() {
+  const critical = incidents.filter(i => i.urgencia === 'critica');
+  const banner = document.getElementById('alert-banner');
+  if (critical.length > 0) {
+    document.getElementById('alert-text').textContent =
+      `${critical.length} EMERGENCIA(S) CRÍTICA(S) ACTIVA(S) 🚨 ${critical[0].tipo_evento.toUpperCase()} en ${critical[0].ubicacion_texto || 'ubicación desconocida'}`;
+    banner.style.display = 'block';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function applyFilter() {
+  filterVal = document.getElementById('filter-select').value;
+  renderAll();
+}
+
+function renderAll() {
+  const filtered = filterVal === 'all' ? incidents
+    : incidents.filter(i => i.tipo_evento === filterVal);
+  document.getElementById('inc-count').textContent = filtered.length;
+  document.getElementById('empty-state').style.display = filtered.length === 0 ? 'flex' : 'none';
+  renderList(filtered);
+  renderMarkers(filtered);
+}
+
+function renderList(list) {
+  const container = document.getElementById('incident-list');
+  const cards = list.map(inc => `
+    <div class="inc-card urgencia-${inc.urgencia}" onclick="focusIncident('${inc.id}')">
+      <div class="inc-row">
+        <span class="inc-tipo ${inc.tipo_evento}">${(TIPO_EMOJI[inc.tipo_evento]||'🚒')} ${inc.tipo_evento.replace('_',' ').toUpperCase()}</span>
+        <span class="inc-urgencia u-${inc.urgencia}">${inc.urgencia}</span>
+      </div>
+      <div class="inc-desc">${inc.descripcion || inc.ubicacion_texto || 'Sin descripción'}</div>
+      <div class="inc-meta">
+        <span>📍 ${(inc.ubicacion_texto||'').substring(0,30)}</span>
+        <div class="dot"></div>
+        <span>${formatTime(inc.fecha_reporte)}</span>
+        ${inc.reportes_agrupados > 1 ? `<div class="dot"></div><span>💬 ${inc.reportes_agrupados}</span>` : ''}
+      </div>
+      ${inc.lat && inc.lng
+        ? `<a class="btn-ir" href="https://www.google.com/maps/dir/?api=1&destination=${inc.lat},${inc.lng}" target="_blank">
+             🚒 IR A LA EMERGENCIA
+           </a>`
+        : `<div class="no-coords">Sin coordenadas GPS</div>`}
+    </div>
+  `).join('');
+  container.innerHTML = `<div id="empty-state" style="display:none"></div>` + cards;
+}
+
+function renderMarkers(list) {
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  markers = {};
+  list.filter(i => i.lat && i.lng).forEach(inc => {
+    markers[inc.id] = L.marker([inc.lat, inc.lng], { icon: makeIcon(inc.tipo_evento, inc.urgencia) })
+      .addTo(map)
+      .bindPopup(`
+        <div style="min-width:180px">
+          <div class="popup-tipo">${TIPO_EMOJI[inc.tipo_evento]||'🚒'} ${inc.tipo_evento.toUpperCase()}</div>
+          <div class="popup-desc">${inc.descripcion || inc.ubicacion_texto || ''}</div>
+          <div style="font-size:10px;color:#8f5050;margin-bottom:8px">${formatTime(inc.fecha_reporte)}</div>
+          <a class="popup-ir" href="https://www.google.com/maps/dir/?api=1&destination=${inc.lat},${inc.lng}" target="_blank">
+            🚒 IR A LA EMERGENCIA
+          </a>
+        </div>`);
+  });
+}
+
+function focusIncident(id) {
+  const inc = incidents.find(i => i.id === id || String(i.id) === String(id));
+  if (inc?.lat) { map.setView([inc.lat, inc.lng], 17, { animate: true }); markers[id]?.openPopup(); }
+}
+
+function call911() {
+  if (confirm('¿Confirmar llamada al 911?')) window.location.href = 'tel:911';
+}
+
+function formatTime(iso) {
+  if (!iso) return '—';
+  const diff = Math.floor((Date.now() - new Date(iso)) / 60000);
+  if (diff < 1)    return 'Ahora';
+  if (diff < 60)   return `hace ${diff}min`;
+  if (diff < 1440) return `hace ${Math.floor(diff/60)}h`;
+  return new Date(iso).toLocaleDateString('es');
+}
+
+let sessionSecs2 = SESSION_TTL;
+function updateTimer() {
+  const el = document.getElementById('session-timer');
+  const m  = Math.floor(sessionSecs2 / 60), s = sessionSecs2 % 60;
+  el.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  el.className   = sessionSecs2 <= 60 ? 'danger' : sessionSecs2 <= 120 ? 'warn' : '';
+  if (sessionSecs2-- <= 0) window.location.reload();
+}
+function resetSession() { sessionSecs2 = SESSION_TTL; }
+['click','mousemove','keydown','touchstart'].forEach(ev => document.addEventListener(ev, resetSession));
+
+function updateCountdown() {
+  const el = document.getElementById('countdown');
+  if (el) el.textContent = pollSecs;
+  if (pollSecs-- <= 0) loadIncidents();
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+setInterval(updateTimer,     1000);
+setInterval(updateCountdown, 1000);
+loadIncidents();
+
+// PWA: Service Worker con auto-limpieza al actualizar versión
+const SW_VERSION = 'v4';
+if ('serviceWorker' in navigator) {
+  if (localStorage.getItem('sw_version_bomberos') !== SW_VERSION) {
+    navigator.serviceWorker.getRegistrations().then(registrations => {
+      for (let r of registrations) {
+        r.unregister();
+      }
+    });
+    if ('caches' in window) {
+      caches.keys().then(keys => {
+        return Promise.all(keys.map(k => caches.delete(k)));
+      });
+    }
+    localStorage.setItem('sw_version_bomberos', SW_VERSION);
+    setTimeout(() => { window.location.reload(); }, 500);
+  } else {
+    navigator.serviceWorker.register('/sw-bomberos.js?v=4').catch(() => {});
+  }
+}
+</script>
+
+<div style="position:fixed;bottom:6px;right:10px;font-size:9px;color:rgba(255,255,255,0.18);font-family:monospace;z-index:9999;pointer-events:none;letter-spacing:0.3px">Desarrollado por Marshall Angle LLC &middot; Software &amp; Security Solutions</div>
+</body>
+</html>

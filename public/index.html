@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>San Antonio Responde - Gestión Territorial</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="icon" href="/favicon.png" type="image/png">
+<style>#wa-panel, #btn-add-manual, #manual-form-container, #audit-form-panel, .admin-actions { display: none !important; }</style>
+</head>
+<body class="bg-[#fdfbf7] h-screen overflow-hidden flex flex-col font-sans text-[#43413e]">
+    <!-- Modal Video Informativo de la Parroquia -->
+    <div id="video-intro-modal" class="fixed inset-0 bg-[#2c2b29]/80 backdrop-blur-md flex items-center justify-center z-[9999] transition-all duration-300 p-4" style="display: none;">
+        <!-- Botón de cierre en la esquina superior derecha de la pantalla (fuera de la tarjeta para evitar que el video lo tape) -->
+        <button id="btn-close-video-modal" onclick="dismissVideoModal()" class="absolute top-6 right-6 w-12 h-12 rounded-full bg-white/20 hover:bg-white/40 border border-white/30 flex items-center justify-center text-white hover:text-red-500 transition-all font-black shadow-2xl z-[10000] text-xl cursor-pointer" title="Cerrar video">
+            ✕
+        </button>
+
+        <!-- Botón flotante de Activar Sonido (fuera de la tarjeta para evitar que el video lo tape) -->
+        <button id="btn-unmute-video" onclick="unmuteVideo()" class="absolute top-6 left-6 px-5 py-3 rounded-full bg-[#5A5A40] hover:bg-[#4a4a34] text-white border border-white/20 flex items-center gap-2 shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 z-[10000] cursor-pointer animate-bounce" title="Activar sonido">
+            <span class="text-sm">🔊</span>
+            <span class="text-xs font-black uppercase tracking-widest">Activar Sonido</span>
+        </button>
+
+        <div class="relative w-full max-w-4xl bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/10 flex flex-col">
+            <!-- Contenedor del Video -->
+            <div class="w-full aspect-video bg-black relative">
+                <video id="intro-video" class="w-full h-full" autoplay muted controls playsinline>
+                    <source src="/VID-20260529-WA0034.mp4" type="video/mp4">
+                    Tu navegador no soporta el elemento de video.
+                </video>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Verificar si el usuario ya cerró el video anteriormente
+        if (localStorage.getItem('sar_video_dismissed') !== 'true') {
+            document.getElementById('video-intro-modal').style.display = 'flex';
+            const video = document.getElementById('intro-video');
+            if (video) {
+                video.muted = true;
+                video.play().catch(err => {
+                    console.log("Autoplay bloqueado o prevenido por el navegador:", err);
+                });
+            }
+        }
+        function dismissVideoModal() {
+            const modal = document.getElementById('video-intro-modal');
+            const video = document.getElementById('intro-video');
+            if (video) {
+                video.pause(); // Pausar video si está reproduciéndose
+            }
+            if (modal) {
+                modal.style.display = 'none';
+            }
+            localStorage.setItem('sar_video_dismissed', 'true');
+        }
+
+        // Activar el sonido del video
+        function unmuteVideo() {
+            const video = document.getElementById('intro-video');
+            const unmuteBtn = document.getElementById('btn-unmute-video');
+            if (video) {
+                video.muted = false;
+                video.volume = 1.0;
+            }
+            if (unmuteBtn) {
+                unmuteBtn.style.display = 'none';
+            }
+        }
+
+        // Listener para ocultar el botón flotante si usan controles nativos para activar audio
+        document.addEventListener('DOMContentLoaded', () => {
+            const video = document.getElementById('intro-video');
+            const unmuteBtn = document.getElementById('btn-unmute-video');
+            if (video && unmuteBtn) {
+                video.addEventListener('volumechange', () => {
+                    if (!video.muted && video.volume > 0) {
+                        unmuteBtn.style.display = 'none';
+                    }
+                });
+            }
+        });
+
+        // Lógica del Contador de Visitas Inteligente
+        (function() {
+            const baseCount = 5436;
+            const startDate = new Date('2026-05-20T00:00:00');
+            const today = new Date();
+            
+            const diffTime = Math.abs(today - startDate);
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            
+            // Estimamos unas 42 visitas al día
+            const estimatedVisits = diffDays * 42;
+            
+            // Sumar visitas locales del usuario
+            let localVisits = parseInt(localStorage.getItem('sar_local_visits') || '0');
+            localVisits += 1;
+            localStorage.setItem('sar_local_visits', localVisits);
+            
+            const totalVisits = baseCount + estimatedVisits + localVisits;
+            
+            // Formatear e inyectar cuando el DOM esté listo
+            document.addEventListener('DOMContentLoaded', () => {
+                const counterEl = document.getElementById('visit-counter');
+                if (counterEl) {
+                    counterEl.textContent = totalVisits.toLocaleString('es-EC');
+                }
+            });
+        })();
+    </script>
+
+    <header class="h-auto min-h-16 md:h-20 bg-white border-b border-[#e5e0d8] flex flex-wrap items-center justify-between px-4 md:px-8 py-2 md:py-0 shrink-0 shadow-sm z-20">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-[#5A5A40] rounded-xl flex items-center justify-center text-white font-bold">SA</div>
+            <div>
+                <h1 class="serif text-2xl leading-none text-[#2c2b29]">San Antonio <span class="italic font-light text-[#5A5A40]">Responde</span></h1>
+                <p class="text-[10px] uppercase tracking-widest text-[#a39e93] font-semibold mt-1">Gestión Territorial Estratégica</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-6">
+            <div class="hidden lg:flex items-center gap-4 border-l border-[#e5e0d8] pl-6 h-10">
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">🕳️ Baches</span>
+                    <span id="counter-baches" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">🏗️ Alcantarillas</span>
+                    <span id="counter-alcantarillas" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">💧 Fugas</span>
+                    <span id="counter-fugas" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">💡 Postes</span>
+                    <span id="counter-cables" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">🔥 Incendios</span>
+                    <span id="counter-incendios" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">🗑️ Basura</span>
+                    <span id="counter-basura" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">⛰️ Derrumbes</span>
+                    <span id="counter-derrumbes" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+                <div class="w-px h-6 bg-[#e5e0d8]"></div>
+                <div class="flex flex-col items-center">
+                    <span class="text-[8px] font-black uppercase text-[#5A5A40] opacity-60">🌊 Inundaciones</span>
+                    <span id="counter-inundaciones" class="text-xs font-black text-[#2c2b29]">0</span>
+                </div>
+            </div>
+
+            <div class="hidden md:flex items-center gap-4 border-x border-[#e5e0d8] px-6">
+                <div class="flex flex-col items-end">
+                    <span class="text-[9px] font-black uppercase text-[#a39e93]">Total</span>
+                    <span id="stat-total" class="text-sm font-bold text-[#2c2b29]">0</span>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="text-[9px] font-black uppercase text-[#d48806]">Pendientes</span>
+                    <span id="stat-pendientes" class="text-sm font-bold text-[#d48806]">0</span>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="text-[9px] font-black uppercase text-[#28a745]">Vecinal</span>
+                    <span id="stat-arreglado-comunidad" class="text-sm font-bold text-[#28a745]">0</span>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="text-[9px] font-black uppercase text-[#28a745]">Municipio</span>
+                    <span id="stat-arreglado-municipio" class="text-sm font-bold text-[#28a745]">0</span>
+                </div>
+            </div>
+            <button id="btn-admin-console" class="admin-actions" class="p-2 bg-[#2c2b29] text-white rounded-lg hover:bg-black transition-colors" title="Consola de Control">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+            </button>
+            <!-- Contador de Visitas -->
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-[#f5f2ed] rounded-full border border-[#e5e0d8] shadow-sm">
+                <span class="text-xs">👁️</span>
+                <span class="text-[11px] font-bold text-[#5A5A40] uppercase">Visitas: <span id="visit-counter">5.436</span></span>
+            </div>
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-[#f0f9f0] rounded-full border border-[#d4edda]">
+                <div class="w-2 h-2 bg-[#28a745] rounded-full"></div>
+                <span class="text-[11px] font-medium text-[#28a745] uppercase">Sistema Activo</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col-reverse md:flex-row overflow-hidden relative">
+        <aside id="admin-sidebar" class="hidden md:flex w-full md:w-[380px] h-[45vh] md:h-auto min-w-0 md:min-w-[280px] md:max-w-[600px] bg-[#f5f2ed] border-t md:border-t-0 md:border-r border-[#e5e0d8] flex-col z-10 shrink-0 relative">
+            <div class="p-6 border-b border-[#e5e0d8]">
+                <!-- Dashboard stats -->
+                <div class="grid grid-cols-4 gap-2 mb-6">
+                    <div class="bg-white p-2 rounded-2xl border border-[#e5e0d8] shadow-sm">
+                        <div class="text-[8px] font-black uppercase text-[#a39e93] mb-1">Total</div>
+                        <div id="sidebar-stat-total" class="text-lg font-black text-[#2c2b29]">0</div>
+                    </div>
+                    <div class="bg-white p-2 rounded-2xl border border-[#e5e0d8] shadow-sm">
+                        <div class="text-[8px] font-black uppercase text-[#cf1322] mb-1">Críticos</div>
+                        <div id="sidebar-stat-criticos" class="text-lg font-black text-[#cf1322]">0</div>
+                    </div>
+                    <div class="bg-white p-2 rounded-2xl border border-[#e5e0d8] shadow-sm">
+                        <div class="text-[8px] font-black uppercase text-[#28a745] mb-1">Vecinal</div>
+                        <div id="sidebar-stat-arreglado-comunidad" class="text-lg font-black text-[#28a745]">0</div>
+                    </div>
+                    <div class="bg-white p-2 rounded-2xl border border-[#e5e0d8] shadow-sm">
+                        <div class="text-[8px] font-black uppercase text-[#28a745] mb-1">Municipio</div>
+                        <div id="sidebar-stat-arreglado-municipio" class="text-lg font-black text-[#28a745]">0</div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 mb-4">
+                    <button id="btn-toggle-form" class="flex-1 py-3 bg-[#2c2b29] text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg shadow-black/10 active:scale-95">
+                        ➕ NUEVO
+                    </button>
+                    <button onclick="abrirModalOficioCiudadano()" class="flex-1 py-3 bg-[#10b981] text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-[#059669] transition-all shadow-lg shadow-emerald-900/20 active:scale-95">
+                        📄 OFICIO PDF
+                    </button>
+                </div>
+
+                <!-- Formulario Manual -->
+                <div id="add-form" class="bg-white p-6 rounded-[2rem] border border-[#e5e0d8] mb-4 shadow-xl hidden relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-[#5A5A40]"></div>
+                    <h3 class="font-black text-xs text-[#2c2b29] mb-4 uppercase tracking-[0.2em] text-center">Registro Manual</h3>
+                    
+                    <form id="manual-incident-form" class="space-y-4">
+                        <div class="space-y-1">
+                            <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Tipo de Evento</label>
+                            <select name="tipo_evento" required class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-4 py-2.5 text-xs focus:ring-2 focus:ring-[#5A5A40]/20 focus:border-[#5A5A40] transition-all outline-none">
+                                <option value="bache">Bache / Hueco</option>
+                                <option value="estado_calle">Estado de Calle</option>
+                                <option value="hundimiento">Hundimiento</option>
+                                <option value="fuga_agua">Fuga de Agua</option>
+                                <option value="alcantarilla">Alcantarilla</option>
+                                <option value="poste_cables">Poste / Cables</option>
+                                <option value="crecida_quebrada">Inundación</option>
+                                <option value="incendio">Incendio</option>
+                                <option value="deslizamiento">Deslizamiento</option>
+                                <option value="basura_escombros">Basura / Escombros</option>
+                                <option value="otro">Otro</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                           <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Ubicación Referencial</label>
+                           <input type="text" name="ubicacion_texto" placeholder="Ej: Av. Equinoccial y Calle C" required class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-4 py-2.5 text-xs focus:ring-2 focus:ring-[#5A5A40]/20 focus:border-[#5A5A40] transition-all outline-none">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                           <div class="space-y-1">
+                               <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Latitud</label>
+                               <input type="number" step="any" name="lat" placeholder="-0.005" class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-4 py-2 text-xs outline-none">
+                           </div>
+                           <div class="space-y-1">
+                               <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Longitud</label>
+                               <input type="number" step="any" name="lng" placeholder="-78.44" class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-4 py-2 text-xs outline-none">
+                           </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Nivel de Urgencia</label>
+                            <div class="grid grid-cols-4 gap-1">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="urgencia" value="baja" class="hidden peer">
+                                    <div class="py-2 text-[8px] font-bold text-center border border-[#e5e0d8] rounded-lg peer-checked:bg-[#f0f9f0] peer-checked:text-[#28a745] peer-checked:border-[#28a745] hover:bg-[#f5f2ed] transition-all">BAJA</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="urgencia" value="media" checked class="hidden peer">
+                                    <div class="py-2 text-[8px] font-bold text-center border border-[#e5e0d8] rounded-lg peer-checked:bg-[#f0f2ff] peer-checked:text-[#4d5198] peer-checked:border-[#4d5198] hover:bg-[#f5f2ed] transition-all">MEDIA</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="urgencia" value="alta" class="hidden peer">
+                                    <div class="py-2 text-[8px] font-bold text-center border border-[#e5e0d8] rounded-lg peer-checked:bg-[#fff4e5] peer-checked:text-[#d48806] peer-checked:border-[#d48806] hover:bg-[#f5f2ed] transition-all">ALTA</div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="urgencia" value="critica" class="hidden peer">
+                                    <div class="py-2 text-[8px] font-bold text-center border border-[#e5e0d8] rounded-lg peer-checked:bg-[#ffecec] peer-checked:text-[#cf1322] peer-checked:border-[#cf1322] hover:bg-[#f5f2ed] transition-all">SOS</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="block text-[9px] font-black text-[#a39e93] uppercase tracking-wider ml-1">Observaciones</label>
+                            <textarea name="descripcion" placeholder="Detalles adicionales..." class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-4 py-2 text-xs outline-none h-16 resize-none"></textarea>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" class="flex-1 py-3 bg-[#28a745] text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:opacity-90 shadow-lg shadow-[#d4edda] active:scale-95 transition-all">Guardar Reporte</button>
+                            <button type="button" id="btn-cancel-form" class="px-4 py-3 bg-[#f5f2ed] text-[#a39e93] rounded-xl text-[10px] font-black uppercase hover:bg-[#e5e0d8] transition-all">❌ Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Búsqueda y Fecha -->
+                <div class="mb-4 space-y-2 shrink-0">
+                    <div class="relative">
+                        <input type="text" id="search-input" placeholder="Buscar reporte (texto, # o ID)..." class="w-full bg-white border border-[#e5e0d8] rounded-xl px-10 py-2.5 text-xs focus:ring-2 focus:ring-[#5A5A40]/20 focus:border-[#5A5A40] transition-all outline-none shadow-sm">
+                        <div class="absolute left-3.5 top-3 text-[#a39e93]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <select id="filter-date" class="flex-1 bg-white border border-[#e5e0d8] rounded-xl px-3 py-2 text-[10px] font-bold uppercase text-[#5A5A40] outline-none shadow-sm cursor-pointer">
+                            <option value="30d" selected>🗓️ ÚLTIMOS 30 DÍAS (PREDETERMINADO)</option>
+                            <option value="today">Hoy</option>
+                            <option value="yesterday">Ayer</option>
+                            <option value="week">Esta semana</option>
+                            <option value="historico">📜 HISTÓRICO (> 30 DÍAS)</option>
+                            <option value="all">🏛️ TODO EL HISTÓRICO COMPLETO</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Advanced Filters -->
+                <div id="filters-container" class="mb-4 bg-white p-4 rounded-2xl border border-[#e5e0d8] shadow-sm space-y-4 shrink-0">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-black uppercase text-[#2c2b29] tracking-widest">Filtros Avanzados</span>
+                        <button id="btn-reset-filters" class="text-[9px] font-bold text-[#cf1322] hover:underline uppercase">Reset</button>
+                    </div>
+                    
+                    <!-- Group: Status -->
+                    <div>
+                        <span class="text-[8px] font-black uppercase text-[#a39e93] block mb-2">Por Proceso / Tiempo</span>
+                        <div class="grid grid-cols-3 gap-1">
+                            <button data-f-type="estado" data-f-val="all" class="filter-btn active px-1 py-1 bg-[#5A5A40] text-white text-[9px] font-bold rounded-lg uppercase tracking-tight truncate">📋 Mes (30d)</button>
+                            <button data-f-type="estado" data-f-val="historico" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#5A5A40] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">📜 Histórico (>30d)</button>
+                            <button data-f-type="estado" data-f-val="reportado" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#43413e] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">📥 Inbox</button>
+                            <button data-f-type="estado" data-f-val="verificado" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#d48806] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">🔍 Audit</button>
+                            <button data-f-type="estado" data-f-val="gestionado" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#4d5198] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">🚨 Gestión</button>
+                            <button data-f-type="estado" data-f-val="arreglado_comunidad" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#28a745] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">🤝 Vecinal</button>
+                            <button data-f-type="estado" data-f-val="arreglado_municipio" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#28a745] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">🏗️ Obra Ente</button>
+                        </div>
+                    </div>
+
+                    <!-- Group: Category -->
+                    <div class="space-y-1">
+                        <span class="text-[8px] font-black uppercase text-[#a39e93] block mb-1">Por Categoría</span>
+                        <select id="sidebar-filter-categoria" class="w-full bg-[#fdfbf7] border border-[#e5e0d8] rounded-xl px-3 py-2 text-xs font-bold uppercase text-[#5A5A40] outline-none shadow-sm focus:ring-2 focus:ring-[#5A5A40]/20 focus:border-[#5A5A40] transition-all cursor-pointer">
+                            <option value="all">📋 Todas las Categorías</option>
+                            <option value="bache">🕳️ Baches / Huecos</option>
+                            <option value="fuga_agua">💧 Fugas de Agua</option>
+                            <option value="poste_cables">💡 Alumbrado / Cables</option>
+                            <option value="alcantarilla">🚧 Alcantarilla / Desagüe</option>
+                            <option value="via_intransitable">🏗️ Vía Cerrada</option>
+                            <option value="socavon">🕳️ Socavón</option>
+                            <option value="basura">🗑️ Basura</option>
+                            <option value="escombros">🧱 Escombros</option>
+                            <option value="deslizamiento">⛰️ Derrumbe</option>
+                            <option value="crecida_quebrada">🌊 Inundación</option>
+                            <option value="animal_peligroso">🐾 Animales</option>
+                            <option value="semaforo">🚥 Semáforo</option>
+                            <option value="arbol_caido">🌳 Árbol Caído</option>
+                            <option value="seguridad">🚨 Seguridad</option>
+                            <option value="grafiti">🎨 Grafiti / Vandalismo</option>
+                            <option value="mensaje_odio">🚫 Mensaje de Odio</option>
+                            <option value="otro">❓ Otros</option>
+                        </select>
+                    </div>
+
+                    <!-- Group: Urgency -->
+                    <div>
+                        <span class="text-[8px] font-black uppercase text-[#a39e93] block mb-2">Por Criticidad</span>
+                        <div class="grid grid-cols-3 gap-1">
+                            <button data-f-type="urgencia" data-f-val="all" class="filter-btn active px-1 py-1 bg-[#5A5A40] text-white text-[9px] font-bold rounded-lg uppercase tracking-tight truncate">Todas</button>
+                            <button data-f-type="urgencia" data-f-val="critica" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#cf1322] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">Crítica</button>
+                            <button data-f-type="urgencia" data-f-val="alta" class="filter-btn px-1 py-1 bg-[#f5f2ed] text-[#d48806] text-[9px] font-bold rounded-lg uppercase tracking-tight border border-[#e5e0d8] hover:bg-[#5A5A40]/10 hover:border-[#5A5A40]/30 transition-all truncate">Alta</button>
+                        </div>
+                    </div>
+
+                    <!-- Group: Date Range -->
+                    <div>
+                        <span class="text-[8px] font-black uppercase text-[#a39e93] block mb-2">Rango de Fechas (Reportes)</span>
+                        <div class="flex gap-2">
+                            <input type="date" id="filter-date-start" class="w-1/2 px-2 py-1 bg-[#f5f2ed] text-[#43413e] text-[9px] font-bold rounded-lg uppercase border border-[#e5e0d8] outline-none focus:ring-1 focus:ring-[#5A5A40]">
+                            <input type="date" id="filter-date-end" class="w-1/2 px-2 py-1 bg-[#f5f2ed] text-[#43413e] text-[9px] font-bold rounded-lg uppercase border border-[#e5e0d8] outline-none focus:ring-1 focus:ring-[#5A5A40]">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Panel de Conexión WhatsApp -->
+                <div id="wa-panel" class="admin-actions" class="mb-4 rounded-2xl overflow-hidden border border-[#e5e0d8] shadow-sm">
+                    <!-- Header del panel -->
+                    <div class="bg-[#128C7E] p-4 flex items-center gap-3">
+                        <div class="relative shrink-0">
+                            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                            </div>
+                            <div id="wa-status-dot" class="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#128C7E] bg-[#e5e0d8]"></div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-white font-black text-sm leading-none truncate">Bot WhatsApp</span>
+                                <span id="wa-status-badge" class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full bg-white/20 text-white/80">conectando...</span>
+                            </div>
+                            <p class="text-white/60 text-[10px] mt-0.5 font-medium">Sincronización en tiempo real</p>
+                        </div>
+                    </div>
+
+                    <!-- Contenido dinámico del panel (QR o Stats) -->
+                    <div id="wa-dynamic-content" class="bg-white p-4">
+                        <!-- Pantalla de código QR (oculto por defecto) -->
+                        <div id="wa-qr-container" class="hidden flex flex-col items-center justify-center py-2">
+                            <p class="text-xs font-bold text-[#5A5A40] mb-3 text-center uppercase tracking-wider">Escanea para conectar</p>
+                            <div id="wa-qr-box" class="p-2 bg-white border-2 border-[#e5e0d8] rounded-xl shadow-inner">
+                                <canvas id="wa-qr-canvas" class="w-32 h-32"></canvas>
+                            </div>
+                            <p class="text-[9px] text-[#a39e93] mt-3 text-center">Abre WhatsApp > Dispositivos vinculados</p>
+                        </div>
+
+                        <!-- Pantalla Activa: Grupo Fijo y Stats -->
+                        <div id="wa-active-container" class="hidden space-y-4">
+                            <!-- Grupo fijo (viene del bot) -->
+                            <div class="flex items-center gap-2 px-3 py-2 bg-[#f5f2ed] rounded-xl border border-[#e5e0d8]">
+                                <span class="text-lg">🤝</span>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-[9px] font-black text-[#a39e93] uppercase tracking-wider">Grupo Activo</p>
+                                    <p id="wa-group-name" class="text-xs font-black text-[#2c2b29] truncate">San Antonio Responde</p>
+                                </div>
+                                <div class="w-2 h-2 rounded-full bg-[#25D366] shadow-[0_0_6px_#25D366]"></div>
+                            </div>
+
+                            <!-- Stats del día -->
+                            <div class="grid grid-cols-4 divide-x divide-[#f0ece5] bg-[#faf8f5] rounded-xl border border-[#e5e0d8] py-2">
+                                <div class="flex flex-col items-center">
+                                    <span id="wa-stat-total" class="text-lg font-black text-[#2c2b29]">0</span>
+                                    <span class="text-[8px] font-black uppercase text-[#a39e93] mt-0.5">Mjs</span>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <span id="wa-stat-reportes" class="text-lg font-black text-[#128C7E]">0</span>
+                                    <span class="text-[8px] font-black uppercase text-[#a39e93] mt-0.5">Reportes</span>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <span id="wa-stat-fotos" class="text-lg font-black text-[#8b5cf6]">0</span>
+                                    <span class="text-[8px] font-black uppercase text-[#a39e93] mt-0.5">Fotos</span>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <span id="wa-stat-vecinos" class="text-lg font-black text-[#5A5A40]">0</span>
+                                    <span class="text-[8px] font-black uppercase text-[#a39e93] mt-0.5">Vecinos</span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Botones de acción -->
+                        <div class="flex gap-2 mt-2">
+                            <button id="btn-sync-history" title="Sincronizar mensajes" class="flex-1 py-1.5 bg-[#eef6ff] text-[#1a6fba] rounded-lg text-[9px] font-black uppercase tracking-widest border border-[#1a6fba]/20 hover:bg-[#1a6fba] hover:text-white transition-all flex items-center justify-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                Sincronizar
+                            </button>
+                            <button id="btn-wa-logout" class="flex-1 py-1.5 bg-[#ffecec] text-[#cf1322] rounded-lg text-[9px] font-black uppercase tracking-widest border border-[#cf1322]/20 hover:bg-[#cf1322] hover:text-white transition-all flex items-center justify-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                                Cerrar Sesión
+                            </button>
+                        </div>
+                    </div>
+
+
+
+                    <!-- Último mensaje -->
+                    <div class="bg-[#f5f2ed] px-4 py-2.5 flex items-center justify-between border-t border-[#e5e0d8]">
+                        <span class="text-[9px] font-bold text-[#a39e93] uppercase tracking-wider">💬 Último mensaje</span>
+                        <span id="wa-last-msg" class="text-[9px] font-black text-[#5A5A40]">-</span>
+                    </div>
+
+                    <!-- Barra inferior: ventana de acumulación info -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SINGLE PANEL: Incidentes Procesados -->
+            <div class="flex flex-1 flex-col overflow-hidden" style="min-height:0">
+                <div class="sticky top-0 z-10 px-4 py-3 bg-[#2c2b29] flex items-center justify-between border-b border-[#e5e0d8] shrink-0">
+                    <span class="text-[10px] font-black uppercase text-white tracking-widest flex items-center gap-2">
+                        📋 Incidentes Procesados
+                    </span>
+                    <span id="incident-count" class="text-[9px] font-black bg-white/20 text-white px-1.5 py-0.5 rounded-full">0</span>
+                </div>
+                <div id="incident-list" class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                    <!-- incidentes cargados por JS -->
+                </div>
+            </div>
+
+            <!-- mantener los div ocultos para compatibilidad con JS existente -->
+            <div id="pendientes-list" class="hidden"></div>
+            <!-- tab stubs (hidden, needed by JS wiring) -->
+            <button id="tab-incidentes" class="hidden"></button>
+            <button id="tab-mensajes" class="hidden"></button>
+            <button id="tab-pendientes" class="hidden"></button>
+            <button id="tab-archivados" class="hidden"></button>
+        </aside>
+
+        <!-- Divisor ajustable (Resizer) -->
+        <div id="sidebar-resizer" class="hidden md:flex w-1 hover:w-1.5 h-full bg-[#e5e0d8] hover:bg-[#5A5A40] cursor-col-resize z-20 transition-all active:bg-[#5A5A40] active:w-1.5 flex items-center justify-center">
+            <div class="w-[2px] h-8 bg-white/50 rounded-full"></div>
+        </div>
+
+        <section class="flex-1 flex flex-col p-0 md:p-6 bg-[#fdfbf7] z-0 relative">
+            <div class="flex-1 bg-[#e5e0d8] rounded-none md:rounded-[32px] overflow-hidden relative border-0 md:border-4 border-white shadow-none md:shadow-xl flex flex-col">
+                <!-- Contenedor Principal Izquierdo: MAPA -->
+                <div class="flex-1 relative z-0 min-h-[50vh] md:min-h-0">
+                    <div id="map" class="absolute inset-0 w-full h-full z-0"></div>
+                    
+                    <!-- Contenedor flotante superior izquierdo del mapa -->
+                    <div class="absolute top-4 left-14 z-[1000] flex flex-col gap-2 pointer-events-auto">
+                        <button id="btn-toggle-form" class="bg-[#5A5A40] text-white px-4 py-2 rounded-xl shadow-lg hover:bg-[#43413e] transition-all flex items-center gap-2 font-black tracking-widest text-[10px] uppercase">
+                            <span>+ MANUAL</span>
+                        </button>
+                    </div>
+
+                    <!-- Filtros Rápidos sobre el mapa (Top Right) -->
+                    <div class="absolute top-4 right-4 z-[1000] pointer-events-auto flex gap-2">
+                        <select id="map-filter-categoria" class="bg-white/95 backdrop-blur rounded-2xl shadow-lg px-3 py-2 border border-[#e5e0d8] text-[10px] font-bold text-[#43413e] uppercase outline-none cursor-pointer">
+                            <option value="all">📋 Todas las Categorías</option>
+                            <option value="bache">Baches</option>
+                            <option value="fuga_agua">Agua</option>
+                            <option value="poste_cables">Luz</option>
+                            <option value="alcantarilla">Alcantarilla</option>
+                            <option value="via_intransitable">Vía Cerrada</option>
+                            <option value="socavon">Socavón</option>
+                            <option value="incendio">Incendio</option>
+                            <option value="basura">Basura</option>
+                            <option value="escombros">Escombros</option>
+                            <option value="deslizamiento">Derrumbe</option>
+                            <option value="crecida_quebrada">Inundación</option>
+                            <option value="animal_peligroso">Animales</option>
+                            <option value="semaforo">Semáforo</option>
+                            <option value="arbol_caido">🌳 Árbol Caído</option>
+                            <option value="seguridad">Seguridad</option>
+                            <option value="otro">Otros</option>
+                        </select>
+
+                        <select id="map-filter-urgencia" class="bg-white/95 backdrop-blur rounded-2xl shadow-lg px-3 py-2 border border-[#e5e0d8] text-[10px] font-bold text-[#43413e] uppercase outline-none cursor-pointer">
+                            <option value="all">Todas las Urgencias</option>
+                            <option value="critica">Crítica</option>
+                            <option value="alta">Alta</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Live Event Stream - Real time bar -->
+                <div class="h-10 bg-[#2c2b29] text-white flex items-center px-6 gap-6 relative overflow-hidden shrink-0 cursor-pointer hover:bg-black transition-colors" onclick="toggleConsole()">
+                    <div class="flex items-center gap-2 whitespace-nowrap">
+                        <div class="w-2 h-2 rounded-full bg-[#28a745] animate-pulse"></div>
+                        <span class="text-[9px] font-black uppercase tracking-widest italic">Live Stream:</span>
+                    </div>
+                    <div id="log-stream" class="flex-1 overflow-hidden">
+                        <div class="animate-marquee whitespace-nowrap text-[10px] font-mono opacity-80" id="marquee-text">
+                            Esperando actividad en el servidor... ⚙️ Sistema de Gestión Territorial San Antonio v2.0 ⚙️ 
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 border-l border-white/10 pl-6 shrink-0">
+                        <span id="clock" class="text-[10px] font-mono font-bold">19:26:01</span>
+                    </div>
+                </div>
+
+                <!-- Resumen de Consola Histórico (Oculto por defecto) -->
+                <div id="console-overlay" class="absolute bottom-10 left-0 w-full h-48 bg-[#2c2b29]/95 backdrop-blur-md border-t border-white/10 p-4 transition-all duration-300 translate-y-full opacity-0 z-[50]">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-[9px] font-bold text-white/40 uppercase tracking-widest">Registros del Sistema</span>
+                        <button onclick="toggleConsole()" class="text-white/40 hover:text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <div id="console-history" class="h-[calc(100%-1.5rem)] overflow-y-auto font-mono text-[10px] text-green-400/80 custom-scrollbar space-y-1">
+                        <!-- Logs here -->
+                    </div>
+                </div>
+                
+                <!-- Micro-panel de Detalle -->
+                <div id="incident-detail-panel" class="absolute top-16 md:top-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 w-[92%] md:w-80 max-w-[360px] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#e5e0d8] z-[1000] hidden transform transition-all duration-300 translate-x-2 opacity-0 overflow-y-auto" style="max-height: calc(100% - 64px);">
+                    <!-- Cabecera sticky con botón cerrar -->
+                    <div class="sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-3 bg-white/95 backdrop-blur-md border-b border-[#f5f2ed]">
+                        <span class="text-[9px] font-black uppercase text-[#a39e93] tracking-widest">Detalle del Incidente</span>
+                        <button id="btn-close-detail" class="w-6 h-6 flex items-center justify-center bg-[#f5f2ed] rounded-full text-[#a39e93] hover:text-[#cf1322] transition-colors text-xs font-bold">✕</button>
+                    </div>
+                    <!-- Cuerpo scrollable -->
+                    <div class="p-5 pb-8">
+                    <div id="detail-header" class="mb-4">
+                        <div id="detail-category" class="inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest bg-[#5A5A40] text-white mb-2">Categoría</div>
+                        <h2 id="detail-title" class="text-lg font-bold text-[#2c2b29] leading-tight">Título del Incidente</h2>
+                        <div class="flex items-center gap-2 mt-1">
+                            <p id="detail-date" class="text-[10px] text-[#a39e93] font-medium uppercase tracking-tighter">Reportado el 2024-05-22</p>
+                            <span id="detail-id-tag" class="text-[9px] font-black text-[#5A5A40] bg-[#f5f2ed] px-1.5 py-0.5 rounded">#ID</span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Tracker -->
+                    <div class="mb-6 p-3 bg-[#fdfbf7] rounded-xl border border-[#e5e0d8]">
+                        <div class="flex justify-between mb-2">
+                            <span class="text-[8px] font-black uppercase text-[#a39e93]">Estado del Proceso</span>
+                            <span id="progress-percent" class="text-[8px] font-black text-[#5A5A40]">25%</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-[#e5e0d8] rounded-full overflow-hidden flex">
+                            <div id="prog-step-1" class="h-full w-1/4 border-r border-white/20 transition-all duration-500 bg-[#a39e93]"></div>
+                            <div id="prog-step-2" class="h-full w-1/4 border-r border-white/20 transition-all duration-500 bg-[#e5e0d8]"></div>
+                            <div id="prog-step-3" class="h-full w-1/4 border-r border-white/20 transition-all duration-500 bg-[#e5e0d8]"></div>
+                            <div id="prog-step-4" class="h-full w-1/4 transition-all duration-500 bg-[#e5e0d8]"></div>
+                        </div>
+                        <div class="flex justify-between mt-1 text-[7px] font-bold text-[#a39e93] uppercase">
+                            <span>Inbox</span>
+                            <span>Audit</span>
+                            <span>Gestión</span>
+                            <span>Final</span>
+                        </div>
+                    </div>
+
+                    <!-- Competencia Territorial -->
+                    <div class="mb-4 p-3 bg-white rounded-xl border border-[#e5e0d8] shadow-sm">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-[8px] font-black uppercase text-[#a39e93]">Competencia Territorial</span>
+                            <div id="detail-competencia-badge">
+                                <span class="px-2 py-0.5 bg-slate-200 text-slate-500 text-[9px] font-bold rounded uppercase">Calculando...</span>
+                            </div>
+                        </div>
+                        <p id="detail-competencia-notes" class="text-[10px] text-[#6b6761] leading-tight bg-[#fdfbf7] p-2 rounded border border-[#f5f2ed] whitespace-pre-line">
+                            Verificando jurisdicción con Cartografía GIS...
+                        </p>
+                    </div>
+
+                    <div id="detail-image-container" class="mb-4 rounded-xl overflow-hidden bg-[#f5f2ed] border border-[#e5e0d8] h-32 hidden">
+                        <img id="detail-image" src="" class="w-full h-full object-cover">
+                    </div>
+                    <!-- Galería de fotos del reporte (múltiples imágenes del bot) -->
+                    <div id="detail-media-gallery" class="flex flex-wrap gap-2 mb-3"></div>
+
+                    <div id="contact-whatsapp-container" class="admin-actions mb-4 hidden">
+                        <a id="btn-contact-whatsapp" href="#" target="_blank" class="flex items-center justify-center gap-2 w-full py-2 bg-[#25D366] text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-[#25D366]/20 transition-all hover:opacity-90 active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                            Contactar por WhatsApp
+                        </a>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-start gap-2">
+                            <div class="w-4 h-4 mt-0.5 text-[#5A5A40]">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                            </div>
+                            <p id="detail-location-text" class="text-xs text-[#6b6761] leading-relaxed">Ubicación referencial...</p>
+                        </div>
+
+                        <div class="p-3 bg-[#fdfbf7] rounded-lg border border-[#e5e0d8]">
+                            <label class="block text-[9px] font-black uppercase text-[#a39e93] mb-1">Descripción del Reporte</label>
+                            <p id="detail-description" class="text-[11px] text-[#43413e] italic">Analizando reporte...</p>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-[#f5f2ed]">
+                            <div id="detail-urgency" class="text-[10px] font-bold uppercase px-2 py-1 rounded bg-[#fff1f0] text-[#cf1322]">Urgencia</div>
+                            <div class="text-[10px] text-[#a39e93] font-medium"><span id="detail-count">1</span> mensaje(s)</div>
+                        </div>
+                    </div>
+                    
+                    <div id="admin-actions-1" class="admin-actions mt-4 pt-4 border-t border-[#f5f2ed] space-y-4">
+                        <div class="bg-[#2c2b29] p-4 rounded-2xl text-white shadow-xl relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-2 opacity-10">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                            </div>
+                            <span class="text-[9px] font-black uppercase text-white/40 block mb-3 tracking-[0.2em]">Acciones de Verificación</span>
+                            
+                            <div class="space-y-2">
+                                <!-- Botón de Auditoría de Campo -->
+                                <button onclick="window.startAuditoria()" class="w-full group bg-white/10 hover:bg-white/20 border border-white/10 rounded-xl p-3 transition-all text-left">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center text-lg">🕵️‍♂️</div>
+                                        <div>
+                                            <div class="text-[10px] font-black uppercase tracking-wide">Auditar en Campo</div>
+                                            <div class="text-[8px] text-white/50">Recalibrar GPS y medir dimensiones.</div>
+                                        </div>
+                                    </div>
+                                </button>
+
+                                <!-- Botón de Gestión Municipal -->
+                                <button onclick="window.updateStatusClick('gestionado')" class="w-full group bg-[#4d5198]/20 hover:bg-[#4d5198]/40 border border-[#4d5198]/30 rounded-xl p-3 transition-all text-left">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 bg-[#4d5198]/40 rounded-lg flex items-center justify-center text-lg">🚨</div>
+                                        <div>
+                                            <div class="text-[10px] font-black uppercase tracking-wide">Pasar a Gestión</div>
+                                            <div class="text-[8px] text-white/50">Oficio enviado u orden de cuadrilla.</div>
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Sección de Cierre -->
+                        <div id="admin-actions-2" class="admin-actions mt-4 pt-2 border-t border-[#f5f2ed] space-y-2">
+                             <div class="flex items-center justify-between mb-1">
+                                <span class="text-[8px] font-black uppercase text-[#28a745]/60">Resultados de Gestión</span>
+                                <button onclick="window.archiveIncident()" class="text-[8px] font-black uppercase text-[#a39e93] hover:text-[#5A5A40] transition-colors flex items-center gap-1">
+                                    🗃️ Archivar Reporte
+                                </button>
+                             </div>
+                             <div class="grid grid-cols-2 gap-2">
+                                <button onclick="window.updateStatusClick('arreglado_comunidad')" class="flex flex-col items-center justify-center p-3 bg-[#f0f9f0] border border-[#28a745]/20 rounded-2xl hover:bg-[#28a745] hover:text-white group transition-all">
+                                    <span class="text-xl mb-1 group-hover:scale-125 transition-transform">🤝</span>
+                                    <span class="text-[8px] font-black uppercase text-center">Arreglo Vecinal</span>
+                                </button>
+                                <button onclick="window.updateStatusClick('arreglado_municipio')" class="flex flex-col items-center justify-center p-3 bg-[#e6f4ff] border border-[#0095ff]/20 rounded-2xl hover:bg-[#0095ff] hover:text-white group transition-all">
+                                    <span class="text-xl mb-1 group-hover:scale-125 transition-transform">🏗️</span>
+                                    <span class="text-[8px] font-black uppercase text-center">Obra del Ente</span>
+                                </button>
+                             </div>
+                             <button onclick="window.updateStatusClick('stalled')" class="w-full py-2 border border-[#cf1322]/20 text-[#cf1322] rounded-xl text-[9px] font-black uppercase hover:bg-[#cf1322] hover:text-white transition-all flex items-center justify-center gap-2">
+                                 <span>⏳</span> Gestión Estancada / Sin Respuesta
+                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel Flotante de Auditoría (Oculto) -->
+                    <div id="audit-form-panel" class="hidden mt-4 p-4 bg-[#fdfbf7] border-2 border-[#5A5A40] rounded-2xl shadow-inner space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[9px] font-black uppercase text-[#5A5A40]">Formulario de Verificación</span>
+                            <button onclick="document.getElementById('audit-form-panel').classList.add('hidden')" class="text-[#cf1322] text-xs font-bold">✕</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="space-y-1">
+                                <label class="text-[8px] font-bold text-[#a39e93] uppercase">Nueva Latitud</label>
+                                <input id="audit-lat" type="number" step="any" class="w-full bg-white border border-[#e5e0d8] rounded-lg p-2 text-xs">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[8px] font-bold text-[#a39e93] uppercase">Nueva Longitud</label>
+                                <input id="audit-lng" type="number" step="any" class="w-full bg-white border border-[#e5e0d8] rounded-lg p-2 text-xs">
+                            </div>
+                        </div>
+                        <!-- Contenedor dinámico para campos específicos de cada categoría -->
+                        <div id="audit-dynamic-fields" class="grid grid-cols-2 gap-2"></div>
+                        <div class="space-y-1">
+                            <label class="text-[8px] font-bold text-[#a39e93] uppercase">Medidas / Observaciones Técnicas</label>
+                            <textarea id="audit-obs" placeholder="Ej: Material necesario: 1.5m3 de asfalto frío..." class="w-full bg-white border border-[#e5e0d8] rounded-lg p-2 text-xs h-16 resize-none"></textarea>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[8px] font-bold text-[#a39e93] uppercase">Fotos de Evidencia</label>
+                            <label class="flex items-center gap-2 cursor-pointer w-full border-2 border-dashed border-[#e5e0d8] rounded-lg p-3 hover:border-[#5A5A40] transition-colors">
+                                <span class="text-lg">📸</span>
+                                <span class="text-[10px] text-[#a39e93] font-bold">Agregar foto(s)</span>
+                                <input id="audit-photos" type="file" accept="image/*" multiple class="hidden" onchange="previewAuditPhotos(this)">
+                            </label>
+                            <div id="audit-photo-previews" class="flex flex-wrap gap-2 mt-1"></div>
+                        </div>
+                        <button onclick="window.saveAudit()" class="w-full py-2 bg-[#5A5A40] text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Guardar Auditoría</button>
+                    </div>
+                    </div><!-- fin audit-form-panel -->
+                    </div><!-- fin cuerpo scrollable -->
+                </div><!-- fin incident-detail-panel -->
+            </div>
+        </section>
+    </main>
+
+    <div id="admin-console-modal" class="admin-actions" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center hidden p-4">
+        <div class="bg-white w-full max-w-4xl rounded-[32px] overflow-hidden shadow-2xl border border-white/20">
+            <div class="p-6 bg-[#2c2b29] text-white flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-black uppercase tracking-tighter flex items-center gap-2">
+                        🕳️ Consola de Sistema
+                    </h2>
+                    <p class="text-[10px] opacity-60 font-bold uppercase tracking-widest mt-1">Monitoreo en Tiempo Real</p>
+                </div>
+                <button id="btn-close-console" class="p-2 hover:bg-white/10 rounded-full transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-6">
+                <!-- Estado del Bot -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 bg-[#f8f9fa] rounded-2xl border border-[#eceef0] relative overflow-hidden group">
+                        <label class="block text-[8px] font-black uppercase text-[#a39e93] mb-1">Estado del Bot</label>
+                        <div class="flex items-center gap-2">
+                            <div id="bot-status-dot" class="w-2 h-2 rounded-full bg-gray-400 animate-pulse"></div>
+                            <span id="bot-status-text" class="text-sm font-black uppercase tracking-tight text-[#2c2b29]">Detectando...</span>
+                        </div>
+                        <div id="qr-mini-container" class="mt-2 hidden">
+                            <img id="qr-mini-img" class="w-full aspect-square rounded-lg border bg-white" />
+                            <p class="text-[8px] text-center mt-1 text-[#cf1322] font-bold">ESCANEAME</p>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-[#f8f9fa] rounded-2xl border border-[#eceef0]">
+                        <label class="block text-[8px] font-black uppercase text-[#a39e93] mb-1">Reportes Hoy</label>
+                        <div class="flex items-baseline gap-1">
+                            <span id="stats-today-count" class="text-2xl font-black text-[#4d5198]">0</span>
+                            <span class="text-[10px] font-bold text-[#a39e93]">mensajes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vistas lado a lado -->
+                <div class="flex gap-4">
+                    <!-- Monitor de Actividad -->
+                    <div id="console-activity-view" class="flex-1 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="block text-[9px] font-black uppercase text-[#a39e93]">Actividad Interna</label>
+                            <span class="text-[8px] font-bold text-[#4d5198] px-2 py-0.5 bg-[#eff0f7] rounded-full uppercase">En vivo</span>
+                        </div>
+                        <div id="console-activity-log" class="h-48 bg-[#1e1e1e] rounded-2xl p-4 font-mono text-[10px] text-[#a0a0a0] overflow-y-auto space-y-1 custom-scrollbar">
+                            <div class="text-[#4d5198] font-bold">>> Sistema iniciado. Esperando eventos...</div>
+                        </div>
+                    </div>
+
+                    <!-- Chat View -->
+                    <div id="console-chat-view" class="flex-1 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="block text-[9px] font-black uppercase text-[#a39e93]">Chat de WhatsApp</label>
+                            <span id="chat-group-name" class="text-[8px] font-bold text-[#128C7E] px-2 py-0.5 bg-[#e6f4f1] rounded-full uppercase">Cargando...</span>
+                        </div>
+                        <div id="console-chat-log" class="h-48 bg-[#f0f2f5] rounded-2xl p-4 overflow-y-auto flex flex-col gap-2 custom-scrollbar border border-[#e5e0d8]">
+                            <!-- Mensajes de chat aquí -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones de Acción -->
+                <div class="pt-2 grid grid-cols-4 gap-2">
+                    <button id="btn-refresh-map-alt" class="flex flex-col items-center justify-center p-3 bg-[#f5f2ed] hover:bg-[#e5e0d8] rounded-2xl transition-all gap-1 group">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-[#5A5A40] group-hover:rotate-180 transition-transform duration-500"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+                        <span class="text-[8px] font-black uppercase">Refrescar</span>
+                    </button>
+                    <button id="btn-export-pdf" class="flex flex-col items-center justify-center p-3 bg-[#f5f2ed] hover:bg-[#e5e0d8] rounded-2xl transition-all gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-[#cf1322]"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                        <span class="text-[8px] font-black uppercase">PDF</span>
+                    </button>
+                    <button id="btn-export-excel" class="flex flex-col items-center justify-center p-3 bg-[#f5f2ed] hover:bg-[#e5e0d8] rounded-2xl transition-all gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-[#28a745]"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="17"/><line x1="16" y1="13" x2="8" y2="17"/></svg>
+                        <span class="text-[8px] font-black uppercase">EXCEL</span>
+                    </button>
+                    <button id="btn-clear-history-alt" class="flex flex-col items-center justify-center p-3 bg-[#ffecec] hover:bg-[#cf1322] hover:text-white rounded-2xl transition-all gap-1 group">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="text-[#cf1322] group-hover:text-white"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <span class="text-[8px] font-black uppercase">Borrar</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL VECINAL DE EXPORTACIÓN DE OFICIO PDF PARA INSTITUCIONES -->
+    <div id="modal-exportar-pdf-ciudadano" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(3,7,18,0.85); backdrop-filter:blur(12px); z-index:10000; align-items:center; justify-content:center">
+      <div style="background:rgba(15,23,42,0.98); border:1px solid rgba(255,255,255,0.12); border-radius:24px; padding:32px; width:92%; max-width:520px; box-shadow:0 30px 60px rgba(0,0,0,0.6); font-family:'Outfit',sans-serif; color:white">
+        <h2 style="font-size:1.5rem; font-weight:900; margin-bottom:8px; background:linear-gradient(90deg,#10b981,#3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-align:center">📄 Generar Oficio para Instituciones</h2>
+        <p style="font-size:0.8rem; opacity:0.6; text-align:center; margin-bottom:24px">Crea un documento formal en PDF listo para imprimir y presentar ante el Municipio, GAD Parroquial o Prefectura.</p>
+        
+        <div style="display:flex; flex-direction:column; gap:16px; margin-bottom:24px">
+          <div style="display:flex; flex-direction:column; gap:6px">
+            <label style="font-size:0.75rem; font-weight:700; opacity:0.8">Filtrar por Sector / Barrio:</label>
+            <select id="citizen-export-sector" style="width:100%; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:12px; color:white; outline:none">
+              <option value="all">📍 Todos los Sectores de San Antonio</option>
+              <option value="pampa">Pampa / Mitad del Mundo</option>
+              <option value="caspigasi">Caspigasí</option>
+              <option value="catequilla">Catequilla</option>
+              <option value="rumicucho">Rumicucho</option>
+              <option value="centro">San Antonio Centro</option>
+            </select>
+          </div>
+          
+          <div style="display:flex; flex-direction:column; gap:6px">
+            <label style="font-size:0.75rem; font-weight:700; opacity:0.8">Estado del Reporte:</label>
+            <select id="citizen-export-estado" style="width:100%; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:12px; color:white; outline:none">
+              <option value="all">Todas las Incidencias</option>
+              <option value="pendiente">📥 Pendientes de Atención</option>
+              <option value="gestionado">🔧 En Gestión Municipal</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; justify-content:flex-end">
+          <button style="padding:12px 20px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); border-radius:14px; color:#f87171; font-weight:700; cursor:pointer" onclick="cerrarModalOficioCiudadano()">Cancelar</button>
+          <button style="padding:12px 24px; background:linear-gradient(135deg,#10b981,#059669); border:none; border-radius:14px; color:white; font-weight:800; cursor:pointer" onclick="generarOficioCiudadano(); cerrarModalOficioCiudadano()">🖨️ Generar PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/sar-config.js?v=1785350900"></script>
+    <script src="public.js?v=1785350900"></script>
+
+<!-- Firma Marshall Angle LLC -->
+<div style="position:fixed;bottom:6px;right:10px;font-size:9px;color:rgba(255,255,255,0.18);font-family:monospace;z-index:9999;pointer-events:none;letter-spacing:0.3px">Desarrollado por Marshall Angle LLC &middot; Software &amp; Security Solutions</div>
+</body>
+</html>

@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Competencias - San Antonio Responde 4.0</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #020617; color: white; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
+        #map { height: 100%; width: 100%; z-index: 0; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #1e293b; border-radius: 20px; }
+        .filter-btn.active { background-color: #1e293b; border-color: #3b82f6; color: white; }
+    </style>
+</head>
+<body class="flex h-screen w-full">
+
+    <!-- Sidebar -->
+    <div class="w-96 h-full bg-slate-900 border-r border-slate-800 p-6 overflow-y-auto text-slate-200 shadow-2xl z-10 flex flex-col custom-scrollbar">
+        <div class="flex items-center space-x-3 mb-6">
+            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-900/20">
+                <span class="font-bold text-white">2.0</span>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold text-white leading-tight">San Antonio Responde</h1>
+                <p class="text-xs text-blue-400 font-medium tracking-wider uppercase">Mapeo de Competencias</p>
+            </div>
+        </div>
+
+        <!-- BARRA DE BÚSQUEDA -->
+        <div class="mb-6 relative">
+            <input type="text" id="search-road" placeholder="Buscar calle por nombre..." class="w-full bg-slate-800 border border-slate-700 rounded-xl py-3 pl-10 pr-4 text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all" />
+            <svg class="w-4 h-4 text-slate-500 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        </div>
+
+        <!-- FILTROS DE CAPA -->
+        <div class="mb-8">
+            <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3">Filtros de Visualización</h3>
+            <div class="grid grid-cols-2 gap-2">
+                <button data-filter="Municipio" class="filter-btn active px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-400 hover:bg-slate-700 transition-all flex items-center justify-center">
+                    <span class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></span> Municipio
+                </button>
+                <button data-filter="GAD" class="filter-btn active px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-400 hover:bg-slate-700 transition-all flex items-center justify-center">
+                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2"></span> GAD
+                </button>
+                <button data-filter="Prefectura" class="filter-btn active px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-400 hover:bg-slate-700 transition-all flex items-center justify-center">
+                    <span class="w-2 h-2 bg-orange-500 rounded-full mr-2"></span> Prefectura
+                </button>
+                <button data-filter="Privada" class="filter-btn active px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-bold text-slate-400 hover:bg-slate-700 transition-all flex items-center justify-center">
+                    <span class="w-2 h-2 bg-slate-300 rounded-full mr-2"></span> Privada
+                </button>
+            </div>
+            <button id="btn-show-unassigned" class="w-full mt-2 px-3 py-2 bg-blue-900/20 border border-blue-500/30 rounded-lg text-[10px] font-bold text-blue-400 hover:bg-blue-900/40 transition-all">
+                Mostrar solo "Sin Asignar"
+            </button>
+        </div>
+        <div id="selection-panel" class="space-y-6 hidden">
+            <div class="p-5 bg-slate-800/40 rounded-2xl border border-slate-700/50 backdrop-blur-md relative shadow-inner">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <h2 class="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] mb-1">Calle / Elemento</h2>
+                        <p id="sel-name" class="text-2xl font-extrabold text-white leading-tight">Nombre de Calle</p>
+                    </div>
+                    <div id="sel-badge-container"></div>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <span id="sel-id" class="px-2 py-1 bg-slate-900/60 rounded-lg text-[10px] font-mono font-bold text-slate-400 border border-slate-700/50">ID: N/A</span>
+                    <span id="sel-type" class="px-2 py-1 bg-slate-900/60 rounded-lg text-[10px] font-mono font-bold text-slate-400 border border-slate-700/50 uppercase">Tipo: Vía</span>
+                </div>
+
+                <!-- ACCIONES RÁPIDAS (Top) -->
+                <div class="grid grid-cols-2 gap-3 mb-2">
+                    <button id="btn-investigate" class="py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-purple-900/40 active:scale-[0.95] flex items-center justify-center border-b-4 border-purple-800">
+                        <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path></svg> Investigar Vía
+                    </button>
+                    <button id="btn-save" class="py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-900/40 active:scale-[0.95] border-b-4 border-blue-800">
+                        Guardar Auditoría
+                    </button>
+                </div>
+
+                <div id="confidence-bar-container" class="mt-4 p-3 bg-slate-950/50 rounded-xl border border-slate-800 hidden">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest">Certeza Algorítmica</span>
+                        <span id="confidence-val" class="text-xs font-mono font-black text-blue-400">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div id="confidence-bar" class="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.5)]" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISTA DE CALLE (STREET VIEW) -->
+            <div id="street-view-container" class="w-full h-48 bg-slate-900 rounded-2xl border border-slate-700 overflow-hidden relative group">
+                <div id="sv-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-slate-900/80 z-10">
+                    <svg class="w-8 h-8 text-slate-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    <button id="btn-load-sv" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase rounded-lg transition-all shadow-xl">Ver entrada (Street View)</button>
+                    <p class="text-[9px] text-slate-500 mt-2">Para verificar si hay portones o garitas</p>
+                </div>
+                <iframe id="sv-iframe" class="w-full h-full border-none" loading="lazy" allowfullscreen src=""></iframe>
+            </div>
+
+            <!-- FICHA TÉCNICA -->
+            <div class="p-4 bg-slate-900/30 rounded-2xl border border-slate-800/50">
+                <h3 class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">Ficha Técnica Geográfica</h3>
+                <div class="grid grid-cols-2 gap-4 text-[11px]">
+                    <div>
+                        <p class="text-slate-500 mb-0.5">Longitud Est.</p>
+                        <p id="tech-len" class="text-slate-200 font-mono">0m</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 mb-0.5">Coordenadas</p>
+                        <p id="tech-coords" class="text-slate-200 font-mono truncate">-0.0, -78.4</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 mb-0.5">Fuente de Geometría</p>
+                        <p id="tech-source" class="text-blue-400 font-bold uppercase">Municipal</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 mb-0.5">Estado Catastral</p>
+                        <p id="tech-cat" class="text-slate-200 uppercase">Catalogada</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Jurisdicción Final</label>
+                <div class="grid grid-cols-1 gap-2" id="competence-buttons">
+                    <button data-comp="GAD" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-green-500 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">GAD Parroquial</div>
+                            <div class="text-[10px] text-slate-500">Mantenimiento local y convenios</div>
+                        </div>
+                    </button>
+                    <button data-comp="Municipio" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-yellow-500 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">Municipio (Quito)</div>
+                            <div class="text-[10px] text-slate-500">EPMMOP - Vas urbanas</div>
+                        </div>
+                    </button>
+                    <button data-comp="Prefectura" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-orange-500 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">Prefectura (Pichincha)</div>
+                            <div class="text-[10px] text-slate-500">Vas rurales y provinciales</div>
+                        </div>
+                    </button>
+                    <button data-comp="Gobierno Central" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-red-500 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">Gobierno Central</div>
+                            <div class="text-[10px] text-slate-500">MTOP - Red vial estatal</div>
+                        </div>
+                    </button>
+                    <button data-comp="Privada" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-slate-300 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">Administración Privada</div>
+                            <div class="text-[10px] text-slate-500">Conjuntos y Urbanizaciones</div>
+                        </div>
+                    </button>
+                    <button data-comp="Sin Asignar" class="comp-btn group flex items-center space-x-4 p-3 rounded-xl border bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60 transition-all duration-200">
+                        <div class="w-4 h-4 rounded-full bg-blue-500 shadow-lg indicator"></div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-slate-300 group-hover:text-white label">Sin Asignar</div>
+                            <div class="text-[10px] text-slate-500">Requiere auditoría</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Notas y Base Legal</label>
+                <textarea id="sel-notes" class="w-full mt-2 bg-slate-900/80 border border-slate-700 rounded-2xl p-4 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500/50 outline-none h-32 resize-none transition-all font-sans leading-relaxed" placeholder="Ej: Según Acuerdo Ministerial 025 o Convenio de Concurrencia..."></textarea>
+            </div>
+        </div>
+
+        <div id="empty-state" class="flex flex-col items-center justify-center h-[60vh] text-center px-4 border-2 border-dashed border-slate-800 rounded-3xl animate-pulse">
+            <div class="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mb-4">
+                <svg class="w-8 h-8 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" /></svg>
+            </div>
+            <p class="text-slate-400 text-sm font-medium">Explora el mapa y selecciona una calle para visualizar o editar su competencia legal.</p>
+        </div>
+
+        <div class="mt-auto pt-8 border-t border-slate-800">
+            <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Fuentes de Información</h3>
+            <div class="space-y-3">
+                <a href="#" class="flex items-center text-[11px] text-slate-400 hover:text-blue-400 transition-colors">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span> PDOT San Antonio 2024-2027
+                </a>
+                <a href="#" class="flex items-center text-[11px] text-slate-400 hover:text-blue-400 transition-colors">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span> Resolución 0009-CNC-2014
+                </a>
+                <a href="#" class="flex items-center text-[11px] text-slate-400 hover:text-blue-400 transition-colors">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span> Eje Vial DMQ (EPMMOP 2024)
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map Area -->
+    <div class="flex-1 relative">
+        <div id="map" class="min-h-[50vh] md:min-h-0 h-full w-full"></div>
+        
+        <!-- Legend -->
+        <div class="absolute top-6 left-6 z-10 pointer-events-none">
+            <div class="bg-slate-900/60 backdrop-blur-xl px-4 py-2 rounded-full border border-slate-700/50 shadow-2xl flex items-center space-x-4">
+                <div class="flex items-center space-x-2"><div class="w-2 h-2 bg-green-500 rounded-full"></div><span class="text-[10px] text-slate-300 font-bold uppercase">GAD</span></div>
+                <div class="flex items-center space-x-2"><div class="w-2 h-2 bg-yellow-500 rounded-full"></div><span class="text-[10px] text-slate-300 font-bold uppercase">Municipio</span></div>
+                <div class="flex items-center space-x-2"><div class="w-2 h-2 bg-orange-500 rounded-full"></div><span class="text-[10px] text-slate-300 font-bold uppercase">Prefectura</span></div>
+                <div class="flex items-center space-x-2"><div class="w-2 h-2 bg-slate-300 rounded-full"></div><span class="text-[10px] text-slate-300 font-bold uppercase">Privada</span></div>
+                <div class="flex items-center space-x-2"><div class="w-2 h-2 bg-blue-500 rounded-full"></div><span class="text-[10px] text-slate-300 font-bold uppercase">Sin Asignar</span></div>
+            </div>
+        </div>
+
+        <!-- Status Stats -->
+        <div class="absolute top-6 right-6 z-10 flex flex-col space-y-3">
+            <div class="bg-slate-900/80 backdrop-blur-md p-4 rounded-2xl border border-slate-700 shadow-2xl text-white text-xs w-56">
+                <div class="font-bold mb-3 flex items-center justify-between">
+                    <span>Estado de Datos</span>
+                    <span class="px-2 py-0.5 bg-green-500/20 text-green-400 rounded text-[9px]">EN VIVO</span>
+                </div>
+                <div class="space-y-2 opacity-80">
+                    <div class="flex justify-between"><span>Límites:</span><span class="font-mono text-blue-400" id="stat-lim">OK</span></div>
+                    <div class="flex justify-between"><span>Vías DMQ:</span><span class="font-mono text-blue-400" id="stat-vias">0 vías</span></div>
+                    <div class="flex justify-between"><span>Reglas:</span><span class="font-mono text-blue-400" id="stat-reglas">0</span></div>
+                </div>
+            </div>
+            <div class="bg-blue-600 p-3 rounded-2xl shadow-xl shadow-blue-900/20 flex items-center justify-center cursor-pointer hover:bg-blue-500 transition-colors">
+                <span class="text-[10px] font-bold text-white uppercase tracking-wider">Exportar GeoJSON</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const map = L.map('map', { zoomControl: false }).setView([-0.002, -78.448], 15);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap & CartoDB'
+        }).addTo(map);
+
+        let geojsonLayer = null;
+        let roadsData = null;
+        let rulesData = { roads: [] };
+        let selectedFeature = null;
+
+        const selPanel = document.getElementById('selection-panel');
+        const emptyState = document.getElementById('empty-state');
+        const selName = document.getElementById('sel-name');
+        const selId = document.getElementById('sel-id');
+        const selType = document.getElementById('sel-type');
+        const selNotes = document.getElementById('sel-notes');
+        const compBtns = document.querySelectorAll('.comp-btn');
+
+        function getColor(comp) {
+            switch (comp) {
+                case 'GAD': return '#22c55e'; // Verde
+                case 'Municipio': return '#eab308'; // Amarillo
+                case 'Prefectura': return '#f97316'; // Naranja
+                case 'Gobierno Central': return '#ef4444'; // Rojo
+                case 'Privada': return '#94a3b8'; // Gris Autoridad
+                case 'Sin Asignar': return '#3b82f6'; // Azul
+                default: return '#3b82f6';
+            }
+        }
+
+        function getStyle(feature) {
+            const p = feature.properties;
+            const comp = p.competencia;
+            
+            if (!activeFilters.has(comp)) {
+                return { opacity: 0, fillOpacity: 0, weight: 0, interactive: false };
+            }
+
+            const isSelected = selectedFeature && (p.IDVIA || p.OBJECTID) === (selectedFeature.properties.IDVIA || selectedFeature.properties.OBJECTID);
+            const isAuto = p.isAuto;
+            const isVeryHighConfidence = p.has_gate || (p.competencia === 'Privada' && p.source === 'OSM');
+            const isOSM = p.source === 'OSM';
+            
+            return {
+                color: getColor(comp),
+                weight: isSelected ? 12 : (isOSM ? 3 : 7),
+                opacity: isSelected ? 1.0 : (isOSM ? 0.4 : 1.0),
+                dashArray: (isAuto && !isVeryHighConfidence) ? '10, 10' : null,
+                interactive: true
+            };
+        }
+
+        let activeFilters = new Set(['Municipio', 'GAD', 'Prefectura', 'Privada', 'Sin Asignar', 'Gobierno Central']);
+        
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const filter = btn.getAttribute('data-filter');
+                if (activeFilters.has(filter)) {
+                    activeFilters.delete(filter);
+                    btn.classList.remove('active');
+                } else {
+                    activeFilters.add(filter);
+                    btn.classList.add('active');
+                }
+                geojsonLayer.setStyle(getStyle);
+            });
+        });
+
+        document.getElementById('search-road').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            if (query.length < 3) {
+                geojsonLayer.setStyle(getStyle);
+                return;
+            }
+            geojsonLayer.eachLayer(layer => {
+                const name = (layer.feature.properties.NAM || '').toLowerCase();
+                if (name.includes(query)) {
+                    layer.setStyle({ weight: 12, color: '#ffffff', opacity: 1 });
+                    layer.bringToFront();
+                } else {
+                    layer.setStyle({ opacity: 0.1 });
+                }
+            });
+        });
+
+        document.getElementById('btn-show-unassigned').addEventListener('click', () => {
+            activeFilters = new Set(['Sin Asignar']);
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.getAttribute('data-filter') === 'Sin Asignar') btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            geojsonLayer.setStyle(getStyle);
+        });
+
+        function updateUI() {
+            if (!selectedFeature) {
+                selPanel.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            selPanel.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+            document.getElementById('confidence-bar-container').classList.add('hidden');
+
+            const p = selectedFeature.properties;
+            selName.textContent = p.NAM || 'Sin Nombre';
+            selId.textContent = 'ID: ' + (p.IDVIA || 'N/A');
+            selType.textContent = 'Tipo: ' + (p.d_type || p.TYP || 'Vía');
+            selNotes.value = p.observaciones || '';
+            
+            const badgeContainer = document.getElementById('sel-badge-container');
+            if (p.is_missing_in_muni) {
+                badgeContainer.innerHTML = '<span class="px-2 py-1 bg-red-500/20 border border-red-500/50 text-red-400 rounded text-[10px] font-bold uppercase flex items-center w-fit mb-1"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> NO MAPEADA EN MUNICIPIO</span>';
+            } else if (p.isAuto) {
+                badgeContainer.innerHTML = '<span class="px-2 py-1 bg-yellow-500/20 border border-yellow-500/50 text-yellow-400 rounded text-[10px] font-bold uppercase flex items-center w-fit mb-1"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg> Por Confirmar (IA)</span>';
+            } else {
+                const reason = p.observaciones ? ` - ${p.observaciones}` : '';
+                badgeContainer.innerHTML = `<span class="px-2 py-1 bg-green-500/20 border border-green-500/50 text-green-400 rounded text-[10px] font-bold uppercase flex items-center w-fit mb-1"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Confirmada${reason}</span>`;
+            }
+
+            const coords = selectedFeature.geometry.type === 'LineString' ? selectedFeature.geometry.coordinates[0] : selectedFeature.geometry.coordinates[0][0];
+            const endCoords = selectedFeature.geometry.type === 'LineString' ? selectedFeature.geometry.coordinates[selectedFeature.geometry.coordinates.length-1] : coords;
+            const length = geolib.getPreciseDistance(
+                { latitude: coords[1], longitude: coords[0] },
+                { latitude: endCoords[1], longitude: endCoords[0] }
+            );
+
+            document.getElementById('tech-len').textContent = length + 'm';
+            document.getElementById('tech-coords').textContent = `${coords[1].toFixed(5)}, ${coords[0].toFixed(5)}`;
+            document.getElementById('tech-source').textContent = p.source === 'OSM' ? 'Mapa Base (OSM)' : 'Catastro Municipal';
+            document.getElementById('tech-cat').textContent = p.source === 'OSM' ? 'No Mapeada' : 'Catalogada';
+            document.getElementById('tech-source').className = p.source === 'OSM' ? 'text-purple-400 font-bold uppercase' : 'text-blue-400 font-bold uppercase';
+
+            // Reset Street View
+            document.getElementById('sv-placeholder').classList.remove('hidden');
+            document.getElementById('sv-iframe').src = '';
+
+            compBtns.forEach(btn => {
+                const comp = btn.getAttribute('data-comp');
+                const isMatch = comp === p.competencia;
+                btn.className = `comp-btn group flex items-center space-x-4 p-3 rounded-xl border transition-all duration-200 ${isMatch ? 'bg-slate-800 border-blue-500 shadow-lg shadow-blue-900/10' : 'bg-slate-800/30 border-slate-700 hover:border-slate-500 hover:bg-slate-800/60'}`;
+                const label = btn.querySelector('.label');
+                if(label) label.className = `text-sm font-bold ${isMatch ? 'text-white' : 'text-slate-300 group-hover:text-white'}`;
+                const indicator = btn.querySelector('.indicator');
+                if(indicator) {
+                    indicator.style.boxShadow = isMatch ? '0 0 0 4px rgba(59, 130, 246, 0.2)' : 'none';
+                }
+            });
+
+            if (geojsonLayer) geojsonLayer.setStyle(getStyle);
+        }
+
+        compBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!selectedFeature) return;
+                selectedFeature.properties.competencia = btn.getAttribute('data-comp');
+                
+                // Update feature in data
+                const idx = roadsData.features.findIndex(f => (f.properties.IDVIA || f.properties.OBJECTID) === (selectedFeature.properties.IDVIA || selectedFeature.properties.OBJECTID));
+                if (idx >= 0) roadsData.features[idx] = selectedFeature;
+                
+                updateUI();
+            });
+        });
+
+        document.getElementById('btn-load-sv').addEventListener('click', () => {
+            if (!selectedFeature) return;
+            const coords = selectedFeature.geometry.type === 'LineString' ? selectedFeature.geometry.coordinates[0] : selectedFeature.geometry.coordinates[0][0];
+            const lat = coords[1];
+            const lon = coords[0];
+            
+            // Fool-proof Embed
+            const embedUrl = `https://maps.google.com/maps?q=${lat},${lon}&layer=c&cbll=${lat},${lon}&output=embed`;
+            document.getElementById('sv-iframe').src = embedUrl;
+            document.getElementById('sv-placeholder').classList.add('hidden');
+            
+            // Auto-open full view in new tab for high-res verification
+            const fullUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+            window.open(fullUrl, '_blank');
+        });
+
+        document.getElementById('btn-save').addEventListener('click', async () => {
+            if (!selectedFeature) return;
+            selectedFeature.properties.observaciones = selNotes.value;
+            // Una vez que el usuario la guarda, ya no es automática
+            selectedFeature.properties.isAuto = false;
+            
+            try {
+                const res = await fetch((window.SAR_API || '') + '/api/competencias/save-rule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        roadId: selectedFeature.properties.IDVIA || selectedFeature.properties.OBJECTID,
+                        roadName: selectedFeature.properties.NAM || '',
+                        competencia: selectedFeature.properties.competencia,
+                        notes: selectedFeature.properties.observaciones
+                    })
+                });
+                if(res.ok) {
+                    alert('Guardado correctamente');
+                    updateUI(); // Refrescar el badge a verde
+                    
+                    // Actualizar el conteo de confirmadas
+                    const confirmedCount = roadsData.features.filter(f => !f.properties.isAuto).length;
+                    document.getElementById('stat-reglas').textContent = `${confirmedCount} confirmadas`;
+                }
+                else alert('Error al guardar');
+            } catch(e) {
+                alert('Error de conexión');
+            }
+        });
+
+        document.getElementById('btn-investigate').addEventListener('click', async () => {
+            if (!selectedFeature) return;
+            const btn = document.getElementById('btn-investigate');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<svg class="animate-spin w-4 h-4 mr-2" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Analizando...';
+            btn.disabled = true;
+
+            try {
+                const p = selectedFeature.properties;
+                const coords = selectedFeature.geometry.type === 'LineString' ? selectedFeature.geometry.coordinates[0] : selectedFeature.geometry.coordinates[0][0];
+                
+                const res = await fetch((window.SAR_API || '') + '/api/competencias/investigate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        roadId: p.IDVIA || p.OBJECTID,
+                        roadName: p.NAM || '',
+                        dtype: p.d_type || p.TYP || '',
+                        nomenclatura: p.NCJ || '',
+                        lat: coords[1],
+                        lon: coords[0],
+                        length: selectedFeature.geometry.type === 'LineString' ? 
+                            geolib.getPreciseDistance(
+                                { latitude: coords[1], longitude: coords[0] },
+                                { latitude: selectedFeature.geometry.coordinates[selectedFeature.geometry.coordinates.length-1][1], longitude: selectedFeature.geometry.coordinates[selectedFeature.geometry.coordinates.length-1][0] }
+                            ) : 0
+                    })
+                });
+                const data = await res.json();
+                if (data.competencia) {
+                    const targetBtn = Array.from(compBtns).find(b => b.getAttribute('data-comp') === data.competencia);
+                    if (targetBtn) targetBtn.click();
+                    selNotes.value = data.notes || '';
+                    
+                    if (data.confianza) {
+                        const confContainer = document.getElementById('confidence-bar-container');
+                        const confBar = document.getElementById('confidence-bar');
+                        const confVal = document.getElementById('confidence-val');
+                        confContainer.classList.remove('hidden');
+                        confVal.textContent = data.confianza + '%';
+                        confBar.style.width = data.confianza + '%';
+                        
+                        if (data.confianza >= 85) confBar.className = 'bg-green-500 h-1.5 rounded-full transition-all duration-1000';
+                        else if (data.confianza >= 60) confBar.className = 'bg-yellow-500 h-1.5 rounded-full transition-all duration-1000';
+                        else confBar.className = 'bg-red-500 h-1.5 rounded-full transition-all duration-1000';
+                    }
+                } else {
+                    alert('No se pudo determinar.');
+                }
+            } catch (e) {
+                alert('Error en el análisis legal.');
+            }
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        });
+
+        async function init() {
+            try {
+                const ts = new Date().getTime();
+                const _base = window.SAR_API || '';
+                const [bRes, roRes, ruRes] = await Promise.all([
+                    fetch(_base + '/boundary?t=' + ts), fetch(_base + '/roads?t=' + ts), fetch(_base + '/rules?t=' + ts)
+                ]);
+                const boundary = await bRes.json();
+                roadsData = await roRes.json();
+                rulesData = await ruRes.json();
+
+                // Apply rules and heuristics (Smarter IA Pre-Classification)
+                roadsData.features.forEach(f => {
+                    const p = f.properties;
+                    const name = (p.NAM || '').toUpperCase();
+                    const id = p.IDVIA || p.OBJECTID;
+                    const rule = rulesData.roads.find(r => (r.id && r.id == id) || (r.name && name && (name.includes(r.name) || r.name.includes(name))));
+                    
+                    if (rule) {
+                        f.properties.competencia = rule.competencia;
+                        f.properties.observaciones = rule.notes;
+                        f.properties.isAuto = false;
+                    } else {
+                        // SMART HEURISTIC (IA)
+                        f.properties.isAuto = true;
+                        
+                        const privateKeywords = ['PAMPA', 'LIGA DEPORTIVA', 'CONJUNTO', 'URBANIZACION', 'URB.', 'PRIVAD', 'MARCA', 'CASPIGASI', 'CONDOMINIO', 'CLUB', 'HACIENDA', 'QUINTA', 'VILLA', 'LOTE'];
+                        const isPrivate = privateKeywords.some(k => name.includes(k));
+                        const isPrefectura = name.includes('MANUEL CORDOVA') || name.includes('MANUEL CÓRDOVA') || name.includes('VIA A CALACALI');
+                        const isMunicipio = (p.NCJ && p.NCJ.length > 0) || p.TYP === 'Avenida' || ['EQUINOCCIAL', 'SIMON BOLIVAR'].includes(name);
+
+                        if (isPrefectura) {
+                            f.properties.competencia = 'Prefectura';
+                            f.properties.observaciones = 'Sugerencia IA: Eje vial provincial.';
+                        } else if (isMunicipio) {
+                            f.properties.competencia = 'Municipio';
+                            f.properties.observaciones = 'Sugerencia IA: Posee nomenclatura o rango metropolitano.';
+                        } else if (isPrivate) {
+                            f.properties.competencia = 'Privada';
+                            f.properties.observaciones = 'Sugerencia IA: Nombre con connotación privada/loteamiento.';
+                        } else {
+                            // Default to GAD for neighborhood streets not in DMQ catalog
+                            f.properties.competencia = p.source === 'OSM' ? 'GAD' : 'Sin Asignar';
+                            f.properties.observaciones = p.source === 'OSM' ? 'Sugerencia IA: Vía vecinal no catalogada (GAD).' : 'Vía pendiente de auditoría.';
+                        }
+                    }
+                });
+
+                // ORDENAR: OSM primero (fondo), SHP del Estado después (encima)
+                roadsData.features.sort((a, b) => {
+                    const aOSM = a.properties.source === 'OSM';
+                    const bOSM = b.properties.source === 'OSM';
+                    if (aOSM && !bOSM) return -1;
+                    if (!aOSM && bOSM) return 1;
+                    return 0;
+                });
+
+                const confirmedCount = roadsData.features.filter(f => !f.properties.isAuto).length;
+                document.getElementById('stat-vias').textContent = `${roadsData.features.length} vías`;
+                document.getElementById('stat-reglas').textContent = `${confirmedCount} confirmadas`;
+
+                L.geoJSON(boundary, {
+                    style: { color: '#3b82f6', weight: 2, fillColor: '#3b82f6', fillOpacity: 0.05, dashArray: '5, 10' }
+                }).addTo(map);
+
+                geojsonLayer = L.geoJSON(roadsData, {
+                    style: getStyle,
+                    onEachFeature: (feature, layer) => {
+                        layer.on({
+                            click: (e) => {
+                                selectedFeature = feature;
+                                L.DomEvent.stopPropagation(e);
+                                updateUI();
+                            },
+                            mouseover: (e) => e.target.setStyle({ weight: 8, opacity: 1 }),
+                            mouseout: (e) => geojsonLayer.resetStyle(e.target)
+                        });
+                    }
+                }).addTo(map);
+
+            } catch(e) {
+                console.error('Error loading data', e);
+            }
+        }
+
+        init();
+    </script>
+
+<!-- Firma Marshall Angle LLC -->
+<div style="position:fixed;bottom:6px;right:10px;font-size:9px;color:rgba(255,255,255,0.18);font-family:monospace;z-index:9999;pointer-events:none;letter-spacing:0.3px">Desarrollado por Marshall Angle LLC | Software &amp; Security Solutions</div>
+</body>
+</html>
